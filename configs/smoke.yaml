@@ -52,6 +52,7 @@ eval:
   rewrite_model: Qwen/Qwen2.5-0.5B-Instruct
   rewrite_batch: 4
   benchmarks:
+    _replace: true                  # only these two (base.yaml's ImageNet etc. are GBs)
     renderedsst2: {kind: wds_cls, repo: clip-benchmark/wds_renderedsst2, max_images: 16}
     flickr: {kind: wds_ret, repo: clip-benchmark/wds_flickr30k, max_images: 8}
 

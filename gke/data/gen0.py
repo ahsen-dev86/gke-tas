@@ -7,6 +7,7 @@ a-index     find every downloaded image inside its shard, split train/test, writ
 meta.parquet is the contract every other step reads (docs/DATA_CONTRACTS.md):
     key, url, domain, alt, llava, shard, offset, size, split (train | test | spare)
 """
+import html
 import io
 import json
 import re
@@ -58,7 +59,8 @@ def build_candidates(cfg, store):
         frames.append(pd.read_parquet(p, columns=["url", "org_caption", "re_caption", "sha256"]))
     df = pd.concat(frames, ignore_index=True)
     n0 = len(df)
-    df["alt"] = df["org_caption"].fillna("").str.replace(r"\s+", " ", regex=True).str.strip()
+    df["alt"] = df["org_caption"].fillna("").map(html.unescape).str.replace(r"<[^>]{0,40}>", " ", regex=True)
+    df["alt"] = df["alt"].str.replace(r"\s+", " ", regex=True).str.strip()
     words = df["alt"].str.split().str.len()
     keep = (words >= d.min_words) & (words <= d.max_words)
     keep &= df["alt"].map(_english_like)

@@ -25,6 +25,7 @@ def _run(argv, member, extra_env=None, expect_fail=False):
     cmd = [sys.executable, "-m", "gke", "--profile", "smoke", "--member", member,
            "--set", f"store.dir={(ROOT / 'remote').as_posix()}", *argv]
     print(f"\n>>> [{member}] python -m gke {' '.join(argv)}", flush=True)
+    _check_disk(6)
     t = time.time()
     r = subprocess.run(cmd, env=e, cwd=REPO_ROOT)
     ok = (r.returncode != 0) if expect_fail else (r.returncode == 0)
@@ -80,11 +81,12 @@ def run_smoke(only=None, fresh=False, keep=False):
             print(">>> c-ocr skipped (easyocr not installed here; it is installed on Kaggle by the setup cell)")
     if only in (None, "B"):
         _run(["b-embed", "--encoder", "clip"], "B", two)
-        # crash a training run after checkpointing step 3, then resume it
-        _run(["b-train", "--loop", "florence_s0", "--gen", "1", "--strategy", "R10"], "B",
+        # crash a training run after checkpointing step 3, then resume it (fresh tag: never already done)
+        tag = ["--tag", f"crashtest{int(time.time())}"]
+        _run(["b-train", "--loop", "florence_s0", "--gen", "1", "--strategy", "R10", *tag], "B",
              {"GKE_CRASH_AT_STEP": "3"}, expect_fail=True)
         _wipe_local()
-        _run(["b-train", "--loop", "florence_s0", "--gen", "1", "--strategy", "R10"], "B")
+        _run(["b-train", "--loop", "florence_s0", "--gen", "1", "--strategy", "R10", *tag], "B")
         _run(["b-gate"], "B", two)
         _run(["b-batch", "--loop", "florence_s0"], "B", two)
         _run(["b-batch", "--loop", "llava", "--strategies", "R1,R4,R7,R12"], "B", two)
@@ -97,7 +99,12 @@ def run_smoke(only=None, fresh=False, keep=False):
         _run(["c-handcheck"], "C")
     _run(["results"], "C")
     _run(["status"], "C")
-    print(f"\nSMOKE TEST PASSED in {(time.time() - t0) / 60:.1f} min. Outputs: {ROOT}")
+    print(f"\nSMOKE TEST PASSED in {(time.time() - t0) / 60:.1f} min.")
+    if keep:
+        print(f"Outputs kept in {ROOT}")
+    else:
+        shutil.rmtree(ROOT, ignore_errors=True)
+        print("Smoke outputs deleted to free disk space (use --keep to inspect them).")
 
 
 def _gpu_count():

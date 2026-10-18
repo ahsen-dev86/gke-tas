@@ -27,6 +27,19 @@ Something broke: [docs/TROUBLESHOOTING.md](docs/TROUBLESHOOTING.md).
    `python -m gke status` shows what everyone has finished.
 5. **Run the smoke test first** in every new setup: `python -m gke smoke` (about 15 minutes on 2x T4).
 
+## What has been tested
+
+The full smoke test passed on CPU (Windows laptop, 18 Oct 2026) with real models and real data:
+Recap-DataComp-1B URLs, Florence-2, SmolVLM-256M, CLIP ViT-B/32, SigLIP, BERT, Qwen2.5, spaCy, and the
+Rendered SST2 and Flickr30K benchmarks. That covers every command, two simulated crashes (a caption pass
+and a training run, each resumed after wiping the local folder), all 13 strategies, the encoder gate, and
+statistics.
+
+**Not testable on that laptop, so check it in the first Kaggle smoke run:** both T4s together
+(DDP fine-tuning with torchrun and NCCL, and the two GPU workers), fp16 on CUDA, EasyOCR, and the Hugging
+Face store backend. The local test used a folder in its place; the code path differs only in upload and
+download calls. In the log, look for `gpus=2`, `worker 1/2 on GPU 1` and `DDP x2`.
+
 ## Layout
 
 ```

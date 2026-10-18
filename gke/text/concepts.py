@@ -48,7 +48,8 @@ def is_real(concept: str, cfg) -> bool:
         return False
     if kind == "n":
         return text.isalpha() and text not in STOP_NOUNS
-    return bool(_ENT_OK.match(text)) and len(text.split()) <= 5
+    return (bool(_ENT_OK.match(text)) and len(text.split()) <= 4 and " - " not in text
+            and text.split()[0] not in {"none", "null", "nan", "the", "a", "an"})
 
 
 def extract(texts, cfg):

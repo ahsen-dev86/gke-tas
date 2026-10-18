@@ -136,7 +136,7 @@ def zero_shot(cfg, store, tower, encoder, dev):
         if meta["kind"] == "cls":
             W = []
             for c in meta["classnames"]:
-                e = tower.encode([tp.format(c) for tp in meta["templates"]], dev).mean(0)
+                e = tower.encode([tp.replace("{c}", c).replace("{}", c) for tp in meta["templates"]], dev).mean(0)
                 W.append(torch.nn.functional.normalize(e, dim=0))
             pred = (V @ torch.stack(W).T).argmax(1).cpu().numpy()
             acc = pred == z["labels"]

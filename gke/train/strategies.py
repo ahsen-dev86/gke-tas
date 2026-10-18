@@ -100,7 +100,7 @@ def targeted_keys(cfg, store, loop, gen, rows, plain, rho, seed):
 
 def build(cfg, store, loop, gen, strategy, seed=0):
     """-> (DataFrame[key, caption, source, alt_words], info dict)"""
-    rows = load_meta(store, "train")[["key", "alt"]]
+    rows = load_meta(store, "train")[["key", "alt", "llava"]]
     anc = C.load(store, "anchors")[["key", "anchors"]]
     rng = np.random.default_rng(seed * 7919 + gen)
     info = {}

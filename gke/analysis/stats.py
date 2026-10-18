@@ -40,6 +40,8 @@ def gate_report(cfg, store, loop="llava", gen=1):
         g = lambda d, c: float(d[c].astype(float).mean()) if c in d else float("nan")
         gap_t = g(r0, "m.template.entity.R@5") - g(r1, "m.template.entity.R@5")
         gap_a = g(r0, "m.alt.entity.R@5") - g(r1, "m.alt.entity.R@5")
+        if np.isnan(gap_t) and np.isnan(gap_a):  # no entities in the test set: fall back to rare nouns
+            gap_a = g(r0, "m.alt.rare.R@5") - g(r1, "m.alt.rare.R@5")
         pc = _per_concept(store, r0.iloc[-1]["run_id"])
         n_test = int(cfg.data.n_test)
         bins_above, m_hat = 0, None
@@ -54,7 +56,7 @@ def gate_report(cfg, store, loop="llava", gen=1):
                      "m_hat": m_hat}
     choice = None
     p = out.get("pretrained")
-    if p and max(p["gap_template_entity_R5"], p["gap_alt_entity_R5"]) * 100 >= 1:
+    if p and np.nanmax([p["gap_template_entity_R5"], p["gap_alt_entity_R5"], -1]) * 100 >= 1:
         choice = "pretrained"
     else:
         for init in ("bert", "scratch"):
@@ -63,6 +65,9 @@ def gate_report(cfg, store, loop="llava", gen=1):
                 choice = init
                 break
     res = {"by_init": out, "chosen_text_init": choice}
+    if choice is None:
+        log("[b-gate] NO DECISION: no text tower met the rule (see by_init). Look at the numbers with member C "
+            "before choosing; do not run TAS until analysis/m_hat.json exists.")
     write_json(store.path("analysis/encoder_gate.json"), res)
     store.push("analysis/encoder_gate.json")
     if choice and out[choice]["m_hat"]:

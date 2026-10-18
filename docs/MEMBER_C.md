@@ -26,6 +26,11 @@ and tell A and B, because anchors change).
 !python -m gke --member C c-handcheck                # 300 anchors to check by hand -> handcheck/anchors.csv
 ```
 
+After `c-rewrite`, read 50 random rows of `eval/queries/aistyle_test.parquet` next to their alt-text: the
+rewriter must not invent facts (in the smoke test a tiny model added "across the Himalayas" to a train
+photo). If more than a few do, tighten the prompt in `gke/eval/rewrite.py` or use a larger model
+(`eval.rewrite_model`), and rerun.
+
 These should exist **before B's main grid**, because each training run is evaluated once, with whatever is
 there. (If something lands late, B can rerun the affected runs with a `--tag`.)
 Repeat `c-bench --encoder siglip` before B starts Y1.
