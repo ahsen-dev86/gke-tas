@@ -5,6 +5,7 @@
     cap.loss(images, targets) -> scalar loss             # for fine-tuning
     cap.save(dir)
 """
+import copy
 from collections import defaultdict
 
 import torch
@@ -26,6 +27,10 @@ class Florence:
         self.proc = AutoProcessor.from_pretrained(src, use_fast=True)
         self.model = Florence2ForConditionalGeneration.from_pretrained(src, dtype=_dtype(cfg, train)).to(self.device)
         self.tok = self.proc.tokenizer
+        _clean_tokenizer(self.tok)
+        # labels get their own tokenizer copy: truncation settings on a fast tokenizer stick to it and would be
+        # saved with the processor, which then cuts the 577 image tokens at inference
+        self.label_tok = copy.deepcopy(self.tok)
         self.dtype = self.model.dtype
         gc = self.model.generation_config
         self.start = [gc.decoder_start_token_id, gc.forced_bos_token_id if gc.forced_bos_token_id is not None
@@ -63,14 +68,22 @@ class Florence:
 
     def loss(self, images, targets):
         x = self._inputs(images)
-        lab = self.tok(targets, return_tensors="pt", padding=True, truncation=True,
-                       max_length=int(self.cfg.caption.max_new_tokens) + 16).input_ids.to(self.device)
-        lab[lab == self.tok.pad_token_id] = -100
+        lab = self.label_tok(targets, return_tensors="pt", padding=True, truncation=True,
+                             max_length=int(self.cfg.caption.max_new_tokens) + 16).input_ids.to(self.device)
+        lab[lab == self.label_tok.pad_token_id] = -100
         return self.model(input_ids=x["input_ids"], pixel_values=x["pixel_values"], labels=lab).loss
 
     def save(self, out_dir):
+        _clean_tokenizer(self.tok)
         self.model.save_pretrained(out_dir, safe_serialization=True)
         self.proc.save_pretrained(out_dir)
+
+
+def _clean_tokenizer(tok):
+    backend = getattr(tok, "_tokenizer", None)
+    if backend is not None:
+        backend.no_truncation()
+        backend.no_padding()
 
 
 class SmolVLM:

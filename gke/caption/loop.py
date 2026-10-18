@@ -55,11 +55,13 @@ def _rows_for(cfg, store, loop, gen, mode):
     return rows.reset_index(drop=True)
 
 
-def _weights_for(store, loop, gen, mode):
+def _weights_for(store, loop, gen, mode, pull=True):
+    """The captioner a step needs. Workers pass pull=False: the parent already pulled it, and two
+    processes copying the same 0.5 GB file at once collide."""
     if mode == "base":
         return None
     src = model_rel(loop, gen if mode == "check" else gen - 1)
-    p = store.pull(src, required=True)
+    p = store.pull(src, required=True) if pull else store.root / src
     if not (p / "_COMPLETE").exists():
         raise RuntimeError(f"{src} is not finished yet")
     return p
@@ -78,7 +80,7 @@ def caption_worker(cfg, store, loop, gen, mode):
     if not todo:
         return
     from gke.caption.models import load_captioner
-    cap = load_captioner(cfg, _weights_for(store, loop, gen, mode))
+    cap = load_captioner(cfg, _weights_for(store, loop, gen, mode, pull=False))
     sdir = shards_dir(cfg)
     bs = int(cfg.caption.batch_size)
     for shard in todo:
@@ -133,7 +135,7 @@ def finetune_worker(cfg, store, loop, gen, max_steps=None):
     order = np.random.default_rng(int(cfg.caption.loop_seed) * 1000 + gen).permutation(len(rows))
     mine = rows.iloc[order[rank::world]].reset_index(drop=True)
 
-    prev = None if gen == 0 else _weights_for(store, loop, gen, "plain")
+    prev = None if gen == 0 else _weights_for(store, loop, gen, "plain", pull=False)
     cap = load_captioner(cfg, prev, train=True, device=dev)
     model = cap.model
     params = [p for p in model.parameters() if p.requires_grad]

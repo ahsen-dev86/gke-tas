@@ -11,6 +11,10 @@ Conditions that break the simple proposition, each switchable:
   m_var     the floor m differs between concepts (lognormal around m)
   noisy     the builder's m_hat and "lost" labels are wrong 20% of the time
 Output: analysis/sim.csv (one row per setting x rule) and a summary in the ledger.
+
+TODO (member C): the "multi" condition is only a placeholder. Halving the image count while doubling the
+mentions per kept image cancels out, so it currently gives the same numbers as "base". A real version must
+model which other concepts ride along on each kept image (often common ones, which wastes targeted budget).
 """
 import itertools
 
@@ -39,7 +43,7 @@ def simulate(n_concepts, zipf, m, rho, soft_k, gens, cap_mult, cond, rng):
     B = rho * N
     lost = surv < m_c
     learnable = n >= m_c
-    m_hat = m * (rng.choice([0.5, 2.0], n_concepts) if cond == "noisy" else 1.0)
+    m_hat = m * (rng.choice([0.5, 2.0], n_concepts) if cond == "noisy" else np.ones(n_concepts))
     lost_seen = lost ^ (rng.random(n_concepts) < (0.2 if cond == "noisy" else 0.0))
 
     base = _acc(surv, m_c)
