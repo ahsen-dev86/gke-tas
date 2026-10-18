@@ -10,7 +10,10 @@ REPO = "ahsen-dev86/gke-tas"
 import os, subprocess, sys
 from kaggle_secrets import UserSecretsClient
 sec = UserSecretsClient()
-os.environ["HF_TOKEN"] = sec.get_secret("HF_TOKEN")
+try:
+    os.environ["HF_TOKEN"] = sec.get_secret("HF_TOKEN")
+except Exception:
+    print("No HF_TOKEN secret: fine for the smoke test, but real runs need it (docs/KAGGLE_SETUP.md)")
 os.environ["GKE_MEMBER"] = MEMBER
 CODE = "/tmp/gke-tas"  # outside /kaggle/working, so the clone is never saved into notebook outputs
 subprocess.run(["rm", "-rf", CODE])  # fresh clone every time: always the latest GKE_REF
