@@ -1,0 +1,7 @@
+work/
+work_smoke/
+__pycache__/
+*.pyc
+.ipynb_checkpoints/
+inputs/
+*.egg-info/

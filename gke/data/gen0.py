@@ -1,0 +1,189 @@
+"""Member A, step A1: Generation 0 = DataComp images with their original alt-text.
+
+a-urls      pick candidate rows from Recap-DataComp-1B (url, org_caption=alt-text, re_caption=LLaVA recaption)
+a-download  download the images with img2dataset into WebDataset tar shards (CPU session, no GPU quota)
+a-index     find every downloaded image inside its shard, split train/test, write data/gen0/meta.parquet
+
+meta.parquet is the contract every other step reads (docs/DATA_CONTRACTS.md):
+    key, url, domain, alt, llava, shard, offset, size, split (train | test | spare)
+"""
+import io
+import json
+import re
+import tarfile
+from pathlib import Path
+from urllib.parse import urlparse
+
+import numpy as np
+import pandas as pd
+
+from gke import env
+from gke.log import log
+
+CANDIDATES = "data/gen0/candidates.parquet"
+META = "data/gen0/meta.parquet"
+
+_FILE_RE = re.compile(r"(?:\.(?:jpe?g|png|gif|webp|bmp)\b)|^(?:img|dsc|image)[_\-]?\d+", re.I)
+_URL_RE = re.compile(r"https?://|www\.", re.I)
+
+
+def _english_like(s: str) -> bool:
+    if not s:
+        return False
+    ascii_share = sum(c.isascii() for c in s) / len(s)
+    letters = sum(c.isalpha() for c in s)
+    return ascii_share > 0.97 and letters / max(1, len(s)) > 0.6
+
+
+def _domain(url: str) -> str:
+    try:
+        d = urlparse(url).netloc.lower()
+        return d[4:] if d.startswith("www.") else d
+    except Exception:
+        return ""
+
+
+def build_candidates(cfg, store):
+    if store.pull(CANDIDATES):
+        log(f"[a-urls] {CANDIDATES} already exists")
+        return
+    from huggingface_hub import hf_hub_download
+    d = cfg.data
+    names = (["data/preview_data/preview-00000-of-00001.parquet"] if d.use_preview else
+             [f"data/train_data/train-{i:05d}-of-04627.parquet" for i in d.parquet_files])
+    frames = []
+    for n in names:
+        log(f"[a-urls] reading {n}")
+        p = hf_hub_download(d.source_repo, n, repo_type="dataset", token=env.secret("HF_TOKEN"))
+        frames.append(pd.read_parquet(p, columns=["url", "org_caption", "re_caption", "sha256"]))
+    df = pd.concat(frames, ignore_index=True)
+    n0 = len(df)
+    df["alt"] = df["org_caption"].fillna("").str.replace(r"\s+", " ", regex=True).str.strip()
+    words = df["alt"].str.split().str.len()
+    keep = (words >= d.min_words) & (words <= d.max_words)
+    keep &= df["alt"].map(_english_like)
+    keep &= ~df["alt"].str.contains(_FILE_RE) & ~df["alt"].str.contains(_URL_RE)
+    df = df[keep].drop_duplicates("sha256").drop_duplicates("url")
+    df = df.sample(frac=1.0, random_state=cfg.seed).head(int(d.n_request)).reset_index(drop=True)
+    df["key"] = [f"g{i:07d}" for i in range(len(df))]
+    df["domain"] = df["url"].map(_domain)
+    df = df.rename(columns={"re_caption": "llava"})[["key", "url", "domain", "alt", "llava", "sha256"]]
+    df.to_parquet(store.path(CANDIDATES), index=False)
+    store.push(CANDIDATES)
+    log(f"[a-urls] {n0} rows -> {len(df)} candidates (English, {d.min_words}-{d.max_words} words, deduplicated)")
+
+
+def shards_dir(cfg) -> Path:
+    """Where the image shards are: the work dir (right after download) or an attached Kaggle Dataset."""
+    if cfg.data.images_dir not in (None, "auto"):
+        return Path(cfg.data.images_dir)
+    local = env.work_dir() / "images" / "shards"
+    if list(local.glob("*.tar")):
+        return local
+    for tar in sorted(env.input_dir().glob("**/00000.tar")):
+        return tar.parent
+    raise FileNotFoundError(
+        "No image shards found. Member A: run `a-download`. Members B/C: attach the team's images "
+        "Kaggle Dataset to this notebook (Add Input -> Your Datasets / Shared with you).")
+
+
+def download(cfg, store):
+    from img2dataset import download as i2d
+    cand = store.pull(CANDIDATES, required=True)
+    out = env.work_dir() / "images" / "shards"
+    out.mkdir(parents=True, exist_ok=True)
+    d = cfg.data
+    # img2dataset writes its own "key" field, so ours travels as "gke_key"
+    url_list = env.work_dir() / "images" / "url_list.parquet"
+    pd.read_parquet(cand, columns=["url", "key"]).rename(columns={"key": "gke_key"}).to_parquet(url_list)
+    log(f"[a-download] downloading into {out} (rerun continues where it stopped)")
+    i2d(url_list=str(url_list), input_format="parquet", url_col="url", save_additional_columns=["gke_key"],
+        output_format="webdataset", output_folder=str(out), processes_count=d.img2dataset.processes,
+        thread_count=d.img2dataset.threads, image_size=d.image_size, resize_mode="keep_ratio",
+        resize_only_if_bigger=True, encode_quality=90, number_sample_per_shard=d.shard_size,
+        timeout=d.img2dataset.timeout, retries=d.img2dataset.retries, incremental_mode="incremental",
+        enable_wandb=False)
+    stats = [json.loads(p.read_text()) for p in out.glob("*_stats.json")]
+    ok = sum(s.get("successes", 0) for s in stats)
+    tot = sum(s.get("count", 0) for s in stats)
+    log(f"[a-download] {ok}/{tot} images downloaded ({ok / max(1, tot):.0%})")
+
+
+def build_index(cfg, store):
+    if store.pull(META):
+        log(f"[a-index] {META} already exists")
+        return
+    cand = pd.read_parquet(store.pull(CANDIDATES, required=True))
+    sdir = shards_dir(cfg)
+    rows = []
+    for tar_path in sorted(sdir.glob("*.tar")):
+        with tarfile.open(tar_path) as tf:
+            members = {m.name: m for m in tf.getmembers()}
+            for name, m in members.items():
+                if not name.endswith(".jpg"):
+                    continue
+                stem = name[:-4]
+                meta = json.loads(tf.extractfile(members[stem + ".json"]).read()) if stem + ".json" in members else {}
+                if meta.get("gke_key") is None:
+                    continue
+                rows.append((meta["gke_key"], tar_path.name, m.offset_data, m.size))
+    idx = pd.DataFrame(rows, columns=["key", "shard", "offset", "size"])
+    df = cand.merge(idx, on="key", how="inner")
+    rng = np.random.default_rng(cfg.seed)
+    order = rng.permutation(len(df))
+    split = np.array(["spare"] * len(df), dtype=object)
+    n_test, n_train = int(cfg.data.n_test), int(cfg.data.n_train)
+    split[order[:n_test]] = "test"
+    split[order[n_test:n_test + n_train]] = "train"
+    df["split"] = split
+    df = df.sort_values(["shard", "offset"]).reset_index(drop=True)
+    df.to_parquet(store.path(META), index=False)
+    store.push(META)
+    c = df["split"].value_counts().to_dict()
+    log(f"[a-index] {len(df)} images indexed: {c}")
+    if c.get("train", 0) < n_train:
+        log(f"[a-index] WARNING: only {c.get('train', 0)} training images (wanted {n_train}). "
+            f"The study still works above ~150,000; otherwise download more URLs.")
+
+
+def load_meta(store, split=None) -> pd.DataFrame:
+    df = pd.read_parquet(store.pull(META, required=True))
+    if split:
+        df = df[df["split"].isin([split] if isinstance(split, str) else split)]
+    return df.reset_index(drop=True)
+
+
+class ImageReader:
+    """Random access to one image by (shard, offset, size); safe inside DataLoader workers."""
+
+    def __init__(self, shard_dir: Path):
+        self.dir = Path(shard_dir)
+        self._fh = {}
+
+    def __call__(self, shard, offset, size):
+        from PIL import Image
+        fh = self._fh.get(shard)
+        if fh is None:
+            fh = self._fh[shard] = open(self.dir / shard, "rb")
+        fh.seek(int(offset))
+        return Image.open(io.BytesIO(fh.read(int(size)))).convert("RGB")
+
+
+class ImageDataset:
+    """torch-style dataset over meta rows -> (key, PIL image)."""
+
+    def __init__(self, rows: pd.DataFrame, shard_dir: Path):
+        self.rows = rows[["key", "shard", "offset", "size"]].to_records(index=False)
+        self.reader = ImageReader(shard_dir)
+
+    def __len__(self):
+        return len(self.rows)
+
+    def __getitem__(self, i):
+        k, s, o, z = self.rows[i]
+        return k, self.reader(s, o, z)
+
+
+def collate_keep(batch):
+    keys, imgs = zip(*batch)
+    return list(keys), list(imgs)

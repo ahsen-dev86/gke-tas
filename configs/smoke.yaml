@@ -1,0 +1,62 @@
+# Tiny settings: the whole pipeline in minutes, on CPU or one Kaggle session.
+# Used by `python -m gke smoke`. Real models, real data, tiny amounts.
+store:
+  backend: dir
+  dir: ./work_smoke_remote
+  push_every_min: 0
+
+budget:
+  hours: 2.0
+
+data:
+  use_preview: true
+  n_request: 90
+  n_train: 24
+  n_test: 12
+  image_size: 256
+  shard_size: 8
+  img2dataset: {processes: 1, threads: 16, timeout: 10, retries: 0}
+
+concepts:
+  min_domains: 1
+  n_process: 1
+  batch_size: 200
+
+caption:
+  max_new_tokens: 20
+  batch_size: 4
+  n_generations: 2
+  smolvlm_id: HuggingFaceTB/SmolVLM-256M-Instruct
+  finetune: {epochs: 1, batch_size: 2, grad_accum: 1, warmup: 1, ckpt_every_min: 1, subset: 8}
+  keep_captioner_gens: [0, 1, 2]
+
+embed:
+  batch_size: 8
+
+train:
+  steps: 6
+  batch_size: 8
+  warmup: 1
+  ckpt_every_min: 0
+  generations: [1, 2]
+  r1_generations: [1, 2]
+  bert_id: prajjwal1/bert-tiny
+
+tas:
+  m_hat: 1
+  kappa: 1
+  rho: 0.2
+
+eval:
+  min_concept_images: 1
+  rewrite_model: Qwen/Qwen2.5-0.5B-Instruct
+  rewrite_batch: 4
+  benchmarks:
+    renderedsst2: {kind: wds_cls, repo: clip-benchmark/wds_renderedsst2, max_images: 16}
+    flickr: {kind: wds_ret, repo: clip-benchmark/wds_flickr30k, max_images: 8}
+
+sim:
+  n_concepts: 2000
+  zipf: [1.0]
+  m_values: [10]
+  reps: 1

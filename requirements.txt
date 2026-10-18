@@ -1,0 +1,12 @@
+# Installed on top of the Kaggle Python image (which already has torch, numpy, pandas, scipy, pillow).
+# Pinned to the versions the smoke test passed with. Do not upgrade mid-project.
+transformers==4.57.3
+open_clip_torch==3.3.0
+huggingface_hub==0.36.0
+hf_xet
+spacy==3.8.16
+webdataset
+img2dataset
+pyyaml
+peft
+accelerate
