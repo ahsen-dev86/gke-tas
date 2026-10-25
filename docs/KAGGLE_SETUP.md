@@ -20,11 +20,11 @@ keeps the outputs of every saved version (`/kaggle/working`), so there are two r
 1. **GitHub:** accept the collaborator invite to `ahsen-dev86/gke-tas` (check your email or github.com/notifications).
 2. **Kaggle:** verify your phone number (Settings -> Phone verification), otherwise GPUs and Internet are disabled.
 3. **Hugging Face:** make an account at huggingface.co.
-   - Ahsan: create the organization **gke-tas-team** (huggingface.co/organizations/new; free) and invite the
+   - Ahsan: create the organization **gke-tas-lab** (huggingface.co/organizations/new; free) and invite the
      other two with the **write** role. If that name is taken, pick another and change `store.repo_id` in
      `configs/base.yaml` (one PR).
    - Everyone: Settings -> Access Tokens -> **New token**, type *Fine-grained*, give it **write** access to
-     repos in `gke-tas-team`. Copy it.
+     repos in `gke-tas-lab`. Copy it.
 4. **GitHub token for Kaggle:** github.com -> Settings -> Developer settings -> Fine-grained tokens ->
    Generate. Repository access: *Only select repositories* -> `gke-tas`. Permissions: *Contents: Read-only*.
    Copy it. (Read-only is enough: Kaggle only clones; you push code from your laptop.)
@@ -74,7 +74,7 @@ Secrets stay in your account. In each notebook, tick the secrets it may use (the
 | What exists, per member | store | `!python -m gke status` |
 | Full logs of each run | Kaggle: the version's log tab | Notebook -> Versions |
 | Optional live dashboards | wandb.ai project `gke-tas` | only if `WANDB_API_KEY` is set |
-| Browsing the store by hand | huggingface.co/datasets/gke-tas-team/gke-artifacts | Files tab; every save is a commit |
+| Browsing the store by hand | huggingface.co/datasets/gke-tas-lab/gke-artifacts | Files tab; every save is a commit |
 
 ## 6. Changing code
 

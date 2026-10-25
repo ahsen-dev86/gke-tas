@@ -3,7 +3,7 @@
 | Symptom | Cause and fix |
 | --- | --- |
 | `Secret HF_TOKEN is missing` | Add-ons -> Secrets: add it and tick it for this notebook. In Save & Run All, secrets must be ticked before saving. |
-| `401` / `403` from Hugging Face | Your token lacks write access to the `gke-tas-team` org, or you have not accepted the org invite. |
+| `401` / `403` from Hugging Face | Your token lacks write access to the `gke-tas-lab` org, or you have not accepted the org invite. |
 | `git clone` fails with 403 | `GITHUB_TOKEN` must be a fine-grained token with *Contents: Read* on `gke-tas`, and you must have accepted the collaborator invite. |
 | `No image shards found` | Attach the `gke-images` dataset (Add Input). Member A right after downloading: the shards are in `/kaggle/working/gke/images/shards`. |
 | `Artifact '...' is not in the store yet` | The step that produces it has not run; see docs/DATA_CONTRACTS.md for who makes it. |

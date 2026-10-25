@@ -4,7 +4,7 @@ seed: 0
 
 store:
   backend: hf                       # hf (shared Hugging Face dataset repo) | dir (local folder) | none
-  repo_id: gke-tas-team/gke-artifacts
+  repo_id: gke-tas-lab/gke-artifacts
   dir: null                         # only for backend=dir
   push_every_min: 20                # resumable stages push progress at least this often
 
