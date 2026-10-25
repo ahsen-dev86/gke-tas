@@ -17,14 +17,15 @@ from gke.env import secret, work_dir
 from gke.log import log
 
 
-def _retry(fn, what, tries=6):
+def _retry(fn, what, tries=10):
     for i in range(tries):
         try:
             return fn()
         except Exception as e:  # network errors, HF rate limits, commit races
             if i == tries - 1:
                 raise
-            wait = min(300, 10 * 2 ** i)
+            limited = "429" in str(e) or "rate" in str(e).lower()
+            wait = min(900, 60 * 2 ** i) if limited else min(300, 10 * 2 ** i)  # HF caps commits per hour
             log(f"[store] {what} failed ({type(e).__name__}: {str(e)[:120]}); retry in {wait}s")
             time.sleep(wait)
 
@@ -54,6 +55,12 @@ class DirRemote:
     def delete(self, rel):
         p = self.root / rel
         shutil.rmtree(p, ignore_errors=True) if p.is_dir() else p.unlink(missing_ok=True)
+
+    def commit(self, adds, deletes):
+        for local, rel in adds:
+            self.upload(local, rel)
+        for rel in deletes:
+            self.delete(rel)
 
     def upload(self, local: Path, rel):
         dst = self.root / rel
@@ -100,6 +107,26 @@ class HFRemote:
         ops = [CommitOperationDelete(path_in_repo=f) for f in files]
         _retry(lambda: self.api.create_commit(self.repo_id, repo_type="dataset", operations=ops,
                                               commit_message=f"delete {rel}"), f"delete {rel}")
+        self._cache = None
+
+    def commit(self, adds, deletes):
+        """Several files added and several paths deleted in ONE commit (HF limits commits per hour)."""
+        from huggingface_hub import CommitOperationAdd, CommitOperationDelete
+        ops = []
+        for local, rel in adds:
+            if local.is_dir():
+                for f in local.rglob("*"):
+                    if f.is_file() and not f.name.endswith(".tmp"):
+                        ops.append(CommitOperationAdd(path_in_repo=f"{rel}/{f.relative_to(local).as_posix()}",
+                                                      path_or_fileobj=str(f)))
+            else:
+                ops.append(CommitOperationAdd(path_in_repo=rel, path_or_fileobj=str(local)))
+        for rel in deletes:
+            ops += [CommitOperationDelete(path_in_repo=f) for f in self.files(rel)]
+        if ops:
+            _retry(lambda: self.api.create_commit(self.repo_id, repo_type="dataset", operations=ops,
+                                                  commit_message=f"{len(adds)} add / {len(deletes)} delete"),
+                   "commit")
         self._cache = None
 
     def upload(self, local: Path, rel):
@@ -169,6 +196,16 @@ class Store:
         shutil.rmtree(local, ignore_errors=True) if local.is_dir() else local.unlink(missing_ok=True)
         if self.remote:
             self.remote.delete(rel)
+
+    def commit(self, add=(), delete=()):
+        """Upload `add` and remove `delete` (locally and remotely) as one remote commit."""
+        if os.environ.get("GKE_NO_PUSH") == "1":
+            return
+        for rel in delete:
+            local = self.root / rel
+            shutil.rmtree(local, ignore_errors=True) if local.is_dir() else local.unlink(missing_ok=True)
+        if self.remote:
+            self.remote.commit([(self.root / r, r) for r in add if (self.root / r).exists()], list(delete))
 
     def maybe_push(self, rel):
         if time.time() - self._last_push.get(rel, 0) >= self.push_every:

@@ -156,11 +156,12 @@ def train_one(cfg, store, loop, gen, strategy, seed=0, tag=""):
     metrics, per_concept = evaluate(cfg, store, tower, cfg.train.encoder, dev)
     pc_rel = f"runs/{rid}/per_concept.parquet"
     per_concept.to_parquet(store.path(pc_rel), index=False)
-    store.push(pc_rel)
+    adds = [pc_rel]
     if t.keep_ckpt:
         torch.save(tower.state_dict(), store.path(f"runs/{rid}/text_tower.pt"))
-        store.push(f"runs/{rid}/text_tower.pt")
-    store.delete(f"runs/{rid}/ckpt.pt")  # finished: the resume checkpoint is no longer needed
-    ledger.record(store, cfg, rid, "train", metrics,
-                  {"loop": loop, "gen": gen, "strategy": strategy, "encoder": t.encoder, "text_init": t.text_init,
-                   "seed": seed, "tag": tag, "train_minutes": round(train_min, 1), **info})
+        adds.append(f"runs/{rid}/text_tower.pt")
+    lrel = ledger.record(store, cfg, rid, "train", metrics,
+                         {"loop": loop, "gen": gen, "strategy": strategy, "encoder": t.encoder, "text_init": t.text_init,
+                          "seed": seed, "tag": tag, "train_minutes": round(train_min, 1), **info}, push=False)
+    # one commit: results in, resume checkpoint out
+    store.commit(add=adds + [lrel], delete=[f"runs/{rid}/ckpt.pt"])

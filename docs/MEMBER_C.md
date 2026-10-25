@@ -43,8 +43,15 @@ your Tier-2 task (a `wds_cls` or `hf_cls` entry in `configs/base.yaml` under `ev
 ```
 !python -m gke --member C c-capmetrics --loop florence_s0   # what the captions still say, per generation
 !python -m gke --member C c-stats                           # recovery table + paired comparisons
+!python -m gke --member C c-figures                         # the five paper figures -> figures/*.png
 !python -m gke results                                      # everything in one CSV
 ```
+
+`c-figures` draws, from whatever exists so far: (1) erosion per knowledge type for R1, (2) entity and
+rare-noun retention of plain vs anchored captions, (3) recovery vs alt-text words per image (random retention
+as a curve, every other fix as a point), (4) the fix-by-type map, (5) the simulation. Each PNG has a CSV of
+exactly the numbers it plots next to it. `python tests/test_figures.py` renders all five from made-up numbers
+if you want to change the plotting code without real results.
 
 `c-stats` writes `analysis/recovery.csv` (recovery = (strategy - R1) / (R0 - R1) per metric) and
 `analysis/comparisons.csv` (paired cluster bootstrap over concepts, Holm-corrected, for R10 vs R11,

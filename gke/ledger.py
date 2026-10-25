@@ -17,7 +17,8 @@ from gke.resume import write_json
 PREFIX = "results/ledger"
 
 
-def record(store, cfg, run_id: str, kind: str, metrics: dict, extra: dict = None):
+def record(store, cfg, run_id: str, kind: str, metrics: dict, extra: dict = None, push=True):
+    """Write one record. push=False: the caller uploads it together with other files in one commit."""
     rel = f"{PREFIX}/{env.member()}/{run_id}.json"
     rec = {
         "run_id": run_id, "kind": kind, "member": env.member(), "time": time.strftime("%Y-%m-%d %H:%M:%S"),
@@ -25,10 +26,11 @@ def record(store, cfg, run_id: str, kind: str, metrics: dict, extra: dict = None
         "metrics": metrics, "extra": extra or {}, "config": to_plain(cfg),
     }
     write_json(store.path(rel), rec)
-    store.push(rel)
+    if push:
+        store.push(rel)
     _wandb(cfg, run_id, kind, metrics)
     log(f"[ledger] recorded {run_id}")
-    return rec
+    return rel
 
 
 def has(store, run_id: str) -> bool:

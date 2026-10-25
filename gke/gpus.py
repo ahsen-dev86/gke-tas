@@ -16,10 +16,13 @@ from gke import env
 from gke.log import log
 
 
-def _env_for(gpu, worker, n_workers):
+def _env_for(gpu, worker, n_workers, no_push=True):
     e = os.environ.copy()
     e["GKE_WORKER"], e["GKE_NUM_WORKERS"] = str(worker), str(n_workers)
-    e["GKE_NO_PUSH"] = "1"  # only the parent pushes, so two processes never commit at once
+    if no_push:  # sharded workers write into one shared stage folder: only the parent pushes it
+        e["GKE_NO_PUSH"] = "1"
+    else:  # independent queue jobs write their own paths and push them themselves
+        e.pop("GKE_NO_PUSH", None)
     if gpu is not None:
         e["CUDA_VISIBLE_DEVICES"] = str(gpu)
     e.setdefault("PYTHONUNBUFFERED", "1")
@@ -62,7 +65,8 @@ def run_queue(jobs, store=None, rel=None, slots=None):
             argv = pending.pop(0)
             g = gpus[slot % len(gpus)]
             log(f"[queue] start on {'GPU ' + str(g) if g is not None else 'CPU'}: {' '.join(argv)}")
-            running[slot] = (subprocess.Popen([sys.executable, "-m", "gke", *argv], env=_env_for(g, 0, 1)), argv)
+            running[slot] = (subprocess.Popen([sys.executable, "-m", "gke", *argv],
+                                             env=_env_for(g, 0, 1, no_push=False)), argv)
         time.sleep(5)
         for slot, (p, argv) in list(running.items()):
             if p.poll() is not None:
@@ -71,8 +75,6 @@ def run_queue(jobs, store=None, rel=None, slots=None):
                     log(f"[queue] FAILED ({p.returncode}): {' '.join(argv)}")
                 del running[slot]
                 free.append(slot)
-        if store and rel:
-            store.maybe_push(rel)
     if failed:
         log(f"[queue] {len(failed)} job(s) failed; rerun the batch command to retry them.")
     return failed

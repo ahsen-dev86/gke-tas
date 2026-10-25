@@ -84,6 +84,7 @@ def build_parser():
     cm.add_argument("--loop", required=True)
     add("c-stats", "C6: recovery table and paired comparisons")
     add("c-handcheck", "C: sheet of 300 anchors to check by hand")
+    add("c-figures", "C7: the paper's figures from the analysis tables -> figures/")
     # internal workers
     for name in ("_caption", "_finetune"):
         w = add(name, argparse.SUPPRESS)
@@ -198,6 +199,9 @@ def run(args, cfg, store, child):
     elif c == "c-stats":
         from gke.analysis.stats import run_stats
         run_stats(cfg, store)
+    elif c == "c-figures":
+        from gke.analysis.figures import run as figs
+        figs(cfg, store)
     elif c == "c-handcheck":
         from gke.analysis.stats import handcheck_anchors
         handcheck_anchors(cfg, store)

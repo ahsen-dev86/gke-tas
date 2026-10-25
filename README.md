@@ -46,5 +46,6 @@ download calls. In the log, look for `gpus=2`, `worker 1/2 on GPU 1` and `DDP x2
 gke/            the package (one module per step; each file says who owns it at the top)
 configs/        base.yaml = full-scale settings, smoke.yaml = tiny settings for the smoke test
 kaggle/         ready-made notebooks, one per member
+tests/          quick checks without a GPU: python tests/test_store.py, python tests/test_figures.py
 docs/           setup, per-member guides, data contracts, troubleshooting
 ```
