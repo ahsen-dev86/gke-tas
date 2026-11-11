@@ -24,7 +24,7 @@ subprocess.run(["git", "clone", "-q", f"https://x-access-token:{{gh}}@github.com
 subprocess.run(["git", "-C", CODE, "remote", "set-url", "origin", f"https://github.com/{{REPO}}.git"], check=True)
 subprocess.run(["git", "-C", CODE, "checkout", "-q", GKE_REF], check=True)
 subprocess.run([sys.executable, "-m", "pip", "install", "-q", "-r", f"{{CODE}}/requirements.txt"{extra}], check=True)
-subprocess.run([sys.executable, "-m", "spacy", "download", "-q", "en_core_web_sm"], check=True)
+subprocess.run([sys.executable, "-m", "spacy", "download", "en_core_web_sm"], check=True)  # model name first: spaCy reads the first word as the model
 os.chdir(CODE)
 print(subprocess.run(["git", "log", "-1", "--format=code: %h %s"], capture_output=True, text=True).stdout)
 import torch
@@ -87,14 +87,19 @@ CELLS = {
     "P": [
         ("md", "# Pilot: the litmus test\nGuide: `docs/PILOT.md`. Everything here runs with the `pilot` profile "
                "(set in the setup cell): its own images, its own store (`gke-tas-lab/gke-pilot`), about 1/5 of the "
-               "study. Uncomment one stage, then **Save Version -> Save & Run All**. Run `pilot-report` after each stage."),
+               "study.\n\n**Import this notebook twice:** `gke-pilot-data` (Accelerator None, Stage 0 only) and "
+               "`gke-pilot` (GPU T4 x2, Stages 1-3, with Add Input -> Notebooks -> `gke-pilot-data`). "
+               "Uncomment **only** one stage at a time, then **Save Version -> Save & Run All**. "
+               "Read `pilot-report` at the end of the log after each stage."),
         ("code", "!python -m gke status"),
-        ("md", "## Stage 0 (Accelerator: None, no GPU quota, ~2-3 h): data, E0, simulation\n"
-               "Afterwards: Output -> **New Dataset** `gke-pilot-images` (private), then Add Input -> that dataset "
-               "in this notebook. Do not attach the main `gke-images` dataset to the pilot."),
+        ("md", "## Stage 0: in `gke-pilot-data` only (Accelerator: None, no GPU quota, ~2-3 h)\n"
+               "Never run this in the GPU notebook: a fresh session would download all the images again. "
+               "Its output (the images) is what `gke-pilot` attaches, so keep the version."),
         ("code", "# !python -m gke a-urls\n# !python -m gke a-download\n# !python -m gke a-index\n"
                  "# !python -m gke c-concepts\n# !python -m gke c-e0\n# !python -m gke c-sim\n# !python -m gke pilot-report"),
-        ("md", "## Stage 1 (GPU T4 x2, ~1 h): does one real round of recaptioning reach CLIP?"),
+        ("md", "## Stage 1: in `gke-pilot` (GPU T4 x2, ~1-1.5 h): does one real round of recaptioning reach CLIP?\n"
+               "Check the GPU quota bar first (the pilot uses ~9-12 of ~30 weekly hours). "
+               "The log should show `gpus=2` near the top."),
         ("code", "# !python -m gke b-embed --encoder clip\n# !python -m gke c-bench --encoder clip\n"
                  "# !python -m gke b-gate\n# !python -m gke pilot-report"),
         ("md", "## Stage 2a (GPU, ~1 h): cost and the Generation-0 captioner. Read Q3 and Q4 before going on"),

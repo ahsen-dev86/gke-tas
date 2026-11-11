@@ -31,30 +31,44 @@ E7, the new benchmarks) are not in the code yet; the pilot tests the core design
 ## Before you start (once)
 
 1. The pilot code must be on GitHub (`main`), because the notebook clones it.
-2. Kaggle: Code -> New Notebook -> File -> **Import Notebook** -> `kaggle/pilot.ipynb`. Internet on,
-   secrets `HF_TOKEN` and `GITHUB_TOKEN` ticked (see `docs/KAGGLE_SETUP.md`).
-3. Nothing else: the pilot's store, `gke-tas-lab/gke-pilot`, is created on first use (your HF token needs
+2. Accounts and tokens as in `docs/KAGGLE_SETUP.md` sections 1-2: Kaggle phone verification, a Hugging Face
+   token with **Write** access, a GitHub fine-grained token (Contents: read-only on `gke-tas`), and the
+   Kaggle secrets `HF_TOKEN` and `GITHUB_TOKEN`.
+3. Import `kaggle/pilot.ipynb` **twice** (Code -> New Notebook -> File -> Import Notebook), as two notebooks:
+
+   | Notebook | Settings | Runs |
+   | --- | --- | --- |
+   | `gke-pilot-data` | Accelerator **None**, Internet on, both secrets on | Stage 0 only (makes the images) |
+   | `gke-pilot` | Accelerator **GPU T4 x2**, Internet on, both secrets on, Add Input -> Notebooks -> `gke-pilot-data` | Stages 1-3 |
+
+   The GPU notebook reads the data notebook's output directly, so no Kaggle Dataset is needed. Attach
+   nothing else to it: the code takes the first image folder it finds.
+4. Nothing else: the pilot's store, `gke-tas-lab/gke-pilot`, is created on first use (your HF token needs
    write access to the `gke-tas-lab` org). The pilot never reads or writes the main store, and it uses
    Recap-DataComp-1B file 2, which the main study never uses, so pilot images can never leak into the
    main study's test set.
 
-Each stage: uncomment its cell, then **Save Version -> Save & Run All**. Read `pilot-report` at the end of
-the log (also saved as `pilot/report.md` in the pilot store) before starting the next stage.
+Each stage: uncomment **only** its cell (re-comment the previous one), then **Save Version -> Save & Run
+All**. Read `pilot-report` at the end of the log (also saved as `pilot/report.md` in the pilot store,
+huggingface.co/datasets/gke-tas-lab/gke-pilot) before starting the next stage. Never uncomment Stage 0 in
+the GPU notebook: a fresh session would download all the images again.
 
-## Stage 0: data, E0, simulation (Accelerator: None, ~2-3 h, no GPU quota)
+## Stage 0: data, E0, simulation (`gke-pilot-data`, Accelerator: None, ~2-3 h, no GPU quota)
 
 ```
 a-urls, a-download, a-index, c-concepts, c-e0, c-sim, pilot-report
 ```
 
-Then turn the images into a dataset: open the finished version -> Output -> **New Dataset**, name it
-`gke-pilot-images` (private), and Add Input -> `gke-pilot-images` in the pilot notebook. Do not attach
-the main `gke-images` dataset to this notebook: the code takes the first image folder it finds.
+Run the setup cell by hand first: it should print `code: <commit> ...` and `GPUs: none`. The images stay
+in this version's output (about 2.5 GB), which the GPU notebook attaches; don't delete the version.
 
 **Stop rule:** Q1 FAIL (the real recaptioner keeps more than 80% of entities) means the premise is weak.
 Stop and discuss before spending GPU time.
 
-## Stage 1: does real recaptioning reach CLIP? (GPU T4 x2, ~1-1.5 h)
+## Stage 1: does real recaptioning reach CLIP? (`gke-pilot`, GPU T4 x2, ~1-1.5 h)
+
+Check the GPU quota bar (top right of the editor) first: the pilot uses about 9-12 of the ~30 weekly hours.
+The log should show `gpus=2` near the top; if not, the accelerator is not set.
 
 ```
 b-embed --encoder clip, c-bench --encoder clip, b-gate, pilot-report
@@ -122,6 +136,6 @@ on a 0-1 scale: 0 = no better than R1, 1 = as good as R0.
   written reason in this file, not quietly after seeing a result.
 - **The pilot is not the paper.** Its numbers are never reported as results; it only decides whether and
   how to run the full study.
-- **Storage:** everything lives on Kaggle and Hugging Face. The images take about 2.5 GB in the Kaggle
-  dataset; nothing needs to be downloaded to a laptop. When the pilot is done, the `gke-pilot` store and the
-  `gke-pilot-images` dataset can be deleted.
+- **Storage:** everything lives on Kaggle and Hugging Face. The images take about 2.5 GB in the
+  `gke-pilot-data` notebook's output; nothing needs to be downloaded to a laptop. When the pilot is done,
+  the `gke-pilot` store and the `gke-pilot-data` notebook can be deleted.
