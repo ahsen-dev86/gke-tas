@@ -12,6 +12,9 @@ proposal doc (ask Ahsan for the link); this repo is how the three of us run it o
 | B | Image embeddings, the 13 strategies, training, the encoder gate | [docs/MEMBER_B.md](docs/MEMBER_B.md) |
 | C | Concepts, E0, simulation, evaluation, statistics | [docs/MEMBER_C.md](docs/MEMBER_C.md) |
 
+**Before the full study:** the pilot, a 1/5-scale litmus test with a go / no-go report (~9 GPU-hours):
+[docs/PILOT.md](docs/PILOT.md), notebook `kaggle/pilot.ipynb`.
+
 How the pieces connect: [docs/WORK_SPLIT.md](docs/WORK_SPLIT.md) and [docs/DATA_CONTRACTS.md](docs/DATA_CONTRACTS.md).
 Something broke: [docs/TROUBLESHOOTING.md](docs/TROUBLESHOOTING.md).
 

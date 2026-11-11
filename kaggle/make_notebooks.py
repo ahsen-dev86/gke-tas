@@ -1,9 +1,10 @@
-"""Builds kaggle/member_{A,B,C}.ipynb. Run after editing: python kaggle/make_notebooks.py"""
+"""Builds kaggle/member_{A,B,C}.ipynb and kaggle/pilot.ipynb. Run after editing: python kaggle/make_notebooks.py"""
 import json
 from pathlib import Path
 
 SETUP = '''# ===== Setup: run this cell first in every session =====
 MEMBER = "{m}"            # your letter
+PROFILE = "{profile}"       # base = the real study; pilot = the litmus test (docs/PILOT.md)
 GKE_REF = "main"          # branch, tag or commit of the code to run
 REPO = "ahsen-dev86/gke-tas"
 
@@ -15,6 +16,7 @@ try:
 except Exception:
     print("No HF_TOKEN secret: fine for the smoke test, but real runs need it (docs/KAGGLE_SETUP.md)")
 os.environ["GKE_MEMBER"] = MEMBER
+os.environ["GKE_PROFILE"] = PROFILE
 CODE = "/tmp/gke-tas"  # outside /kaggle/working, so the clone is never saved into notebook outputs
 subprocess.run(["rm", "-rf", CODE])  # fresh clone every time: always the latest GKE_REF
 gh = sec.get_secret("GITHUB_TOKEN")
@@ -82,6 +84,29 @@ CELLS = {
         ("code", "# !python -m gke c-capmetrics --loop florence_s0\n# !python -m gke c-stats"),
         ("code", "!python -m gke results"),
     ],
+    "P": [
+        ("md", "# Pilot: the litmus test\nGuide: `docs/PILOT.md`. Everything here runs with the `pilot` profile "
+               "(set in the setup cell): its own images, its own store (`gke-tas-lab/gke-pilot`), about 1/5 of the "
+               "study. Uncomment one stage, then **Save Version -> Save & Run All**. Run `pilot-report` after each stage."),
+        ("code", "!python -m gke status"),
+        ("md", "## Stage 0 (Accelerator: None, no GPU quota, ~2-3 h): data, E0, simulation\n"
+               "Afterwards: Output -> **New Dataset** `gke-pilot-images` (private), then Add Input -> that dataset "
+               "in this notebook. Do not attach the main `gke-images` dataset to the pilot."),
+        ("code", "# !python -m gke a-urls\n# !python -m gke a-download\n# !python -m gke a-index\n"
+                 "# !python -m gke c-concepts\n# !python -m gke c-e0\n# !python -m gke c-sim\n# !python -m gke pilot-report"),
+        ("md", "## Stage 1 (GPU T4 x2, ~1 h): does one real round of recaptioning reach CLIP?"),
+        ("code", "# !python -m gke b-embed --encoder clip\n# !python -m gke c-bench --encoder clip\n"
+                 "# !python -m gke b-gate\n# !python -m gke pilot-report"),
+        ("md", "## Stage 2a (GPU, ~1 h): cost and the Generation-0 captioner. Read Q3 and Q4 before going on"),
+        ("code", "# !python -m gke a-timing\n# !python -m gke --set caption.n_generations=0 a-loop   # Generation 0 only\n"
+                 "# !python -m gke a-gen0-check\n# !python -m gke pilot-report"),
+        ("md", "## Stage 2b (GPU, ~3 h): the web loop, 3 generations. Rerun until it says `complete: 3 generations`"),
+        ("code", "# !python -m gke a-loop\n# !python -m gke c-capmetrics --loop florence_s0\n# !python -m gke pilot-report"),
+        ("md", "## Stage 3 (GPU, ~3-4 h): the strategies, two seeds. Rerun if the session ends early"),
+        ("code", "# !python -m gke b-batch --loop florence_s0 --inits gate --strategies R0,R1,R4,R5,R7,R8,R10,R11,R12 --seeds 0,1\n"
+                 "# !python -m gke c-stats\n# !python -m gke pilot-report"),
+        ("code", "!python -m gke results"),
+    ],
 }
 
 
@@ -95,11 +120,12 @@ def cell(kind, src):
 
 for m, cells in CELLS.items():
     extra = ', "easyocr"' if m == "C" else ""
+    profile = "pilot" if m == "P" else "base"
     nb = {"nbformat": 4, "nbformat_minor": 5,
           "metadata": {"kernelspec": {"name": "python3", "display_name": "Python 3", "language": "python"},
                        "language_info": {"name": "python"},
                        "kaggle": {"accelerator": "nvidiaTeslaT4", "isInternetEnabled": True, "isGpuEnabled": True}},
-          "cells": [cell("code", SETUP.format(m=m, extra=extra))] + [cell(k, s) for k, s in cells]}
-    out = Path(__file__).parent / f"member_{m}.ipynb"
+          "cells": [cell("code", SETUP.format(m=m, extra=extra, profile=profile))] + [cell(k, s) for k, s in cells]}
+    out = Path(__file__).parent / ("pilot.ipynb" if m == "P" else f"member_{m}.ipynb")
     out.write_text(json.dumps(nb, indent=1))
     print("wrote", out)

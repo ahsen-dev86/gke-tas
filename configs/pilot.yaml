@@ -1,0 +1,34 @@
+# The pilot ("litmus test"): the whole study at about 1/5 scale, on its own images and its own store,
+# to decide whether the full plan is worth running. Guide: docs/PILOT.md.
+# Every command takes --profile pilot (the pilot notebook sets GKE_PROFILE=pilot, so you never type it).
+
+store:
+  repo_id: gke-tas-lab/gke-pilot    # a separate store: nothing the pilot writes touches the real study
+
+data:
+  parquet_files: [2]                # rows the main study never uses (it uses files 0 and 1)
+  n_request: 90000                  # ~50,000 images after dead links
+  n_train: 40000
+  n_test: 5000
+
+caption:
+  loop_name: florence_s0            # the pilot store is separate, so the name can stay
+  n_generations: 3
+  keep_captioner_gens: [0, 1, 3]
+
+train:
+  steps: 260                        # same ~3.3 passes over the data as the main study (1500 x 512 on 230k)
+  generations: [1, 3]
+  r1_generations: [1, 2, 3]
+
+eval:
+  min_concept_images: 5             # the test set is 4x smaller, so concepts have fewer test images
+  query_sets: [alt, template]       # the AI-style rewrite pass is skipped to save GPU time
+  benchmarks:
+    _replace: true                  # small benchmarks only (ImageNet and Let It Wag! are several GB)
+    renderedsst2: {kind: wds_cls, repo: clip-benchmark/wds_renderedsst2, max_images: 1821}
+    flickr: {kind: wds_ret, repo: clip-benchmark/wds_flickr30k, max_images: 1000}
+    coco: {kind: wds_ret, repo: clip-benchmark/wds_mscoco_captions, max_images: 5000}
+
+sim:
+  reps: 2

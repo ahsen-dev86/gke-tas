@@ -63,6 +63,14 @@ def run_batch(cfg, store, args, child):
         strategies = [s for s in strategies if s not in ("R2", "R8", "R10", "R11")] or strategies
     seeds = [int(x) for x in args.seeds.split(",")]
     inits = args.inits.split(",") if args.inits else [cfg.train.text_init]
+    if inits == ["gate"]:
+        import json
+        p = store.pull("analysis/encoder_gate.json")
+        choice = json.loads(p.read_text()).get("chosen_text_init") if p else None
+        if not choice:
+            raise SystemExit("--inits gate: no gate decision yet (run b-gate, or name the init: --inits pretrained)")
+        inits = [choice]
+        log(f"[b-batch] text init from the encoder gate: {choice}")
     jobs = _jobs(cfg, args.loop, strategies, gens, seeds, inits, args.tag, child)
     todo = [argv for rid, argv in jobs if not ledger.has(store, rid)]
     log(f"[b-batch] {len(jobs)} runs planned, {len(jobs) - len(todo)} already done, {len(todo)} to run")

@@ -66,7 +66,8 @@ def build_parser():
     b.add_argument("--strategies", default="R0,R1,R2,R3,R4,R5,R5b,R6,R7,R8,R10,R11,R12")
     b.add_argument("--gens", default=None, help="default: train.generations (R1 uses train.r1_generations)")
     b.add_argument("--seeds", default="0")
-    b.add_argument("--inits", default=None, help="comma list of text inits; default train.text_init")
+    b.add_argument("--inits", default=None,
+                   help="comma list of text inits; 'gate' = the encoder gate's choice; default train.text_init")
     b.add_argument("--tag", default="")
     add("b-gate", "B2: week-2 encoder gate (R0 and R1 on the LLaMA-3 recaptions, three text inits)")
     add("b-gate-report", "B2: compute the gate decision and m_hat from finished runs")
@@ -85,6 +86,7 @@ def build_parser():
     add("c-stats", "C6: recovery table and paired comparisons")
     add("c-handcheck", "C: sheet of 300 anchors to check by hand")
     add("c-figures", "C7: the paper's figures from the analysis tables -> figures/")
+    add("pilot-report", "pilot: go / no-go report from everything run so far (use with --profile pilot)")
     # internal workers
     for name in ("_caption", "_finetune"):
         w = add(name, argparse.SUPPRESS)
@@ -205,6 +207,9 @@ def run(args, cfg, store, child):
     elif c == "c-handcheck":
         from gke.analysis.stats import handcheck_anchors
         handcheck_anchors(cfg, store)
+    elif c == "pilot-report":
+        from gke.analysis.pilot import run as pilot_report
+        pilot_report(cfg, store)
     # ---- workers ----
     elif c == "_caption":
         from gke.caption.loop import caption_worker
