@@ -7,6 +7,7 @@ hf_xet
 spacy==3.8.16
 webdataset
 img2dataset
+standard-imghdr; python_version >= "3.13"   # img2dataset imports imghdr, which Python 3.13 removed (Kaggle runs 3.13)
 pyyaml
 peft
 accelerate
