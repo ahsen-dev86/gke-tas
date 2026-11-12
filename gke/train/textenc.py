@@ -30,6 +30,8 @@ class TextTower(nn.Module):
             from transformers import AutoModel, AutoTokenizer
             self.tok = AutoTokenizer.from_pretrained(cfg.train.bert_id)
             self.net = AutoModel.from_pretrained(cfg.train.bert_id)
+            # BERT-base at batch 512 x 77 tokens does not fit a 15 GB T4 without recomputing activations
+            self.net.gradient_checkpointing_enable()
             self.proj = nn.Linear(self.net.config.hidden_size, dim)
             self.logit_scale = nn.Parameter(torch.tensor(math.log(10.0 if self.sigmoid else 1 / 0.07)))
             self.logit_bias = nn.Parameter(torch.tensor(-10.0)) if self.sigmoid else None
