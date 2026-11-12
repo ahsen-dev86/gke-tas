@@ -104,15 +104,17 @@ Also open `captions/florence_s0/gen1/anchored.parquet` in the pilot store and re
 **Stop rule:** Q5 FAIL means the loop loses everything at Generation 1 or nothing at all: discuss the
 captioner set-up before Stage 3.
 
-## Stage 3: the strategies (GPU, ~3-4 h)
+## Stage 3: the strategies (GPU, ~5-6 h)
 
 ```
-b-batch --loop florence_s0 --inits gate --strategies R0,R1,R4,R5,R7,R8,R10,R11,R12 --seeds 0,1
+b-batch --loop florence_s0 --inits bert --strategies R0,R1,R4,R5,R7,R8,R10,R11,R12 --seeds 0,1
 c-stats, pilot-report
 ```
 
-`--inits gate` uses the text encoder the gate chose in Stage 1. If the gate made no choice, name one
-yourself (`--inits pretrained`) and write down why. The batch skips finished runs, so rerun it if the
+Stage 3 uses the BERT text tower, not the gate's pick. In Stage 1 the pretrained CLIP tower lost no more
+on entities than on common objects (selective gap -0.1 pts), so it leaves nothing for a strategy to
+recover; BERT showed +1.7 pts. BERT runs take ~9-10 min each, so this stage is ~5-6 h. The report's
+Q6-Q8 read whichever tower Stage 3 trained. The batch skips finished runs, so rerun it if the
 session ends early.
 
 ## Reading the report

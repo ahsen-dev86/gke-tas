@@ -107,8 +107,8 @@ CELLS = {
                  "# !python -m gke a-gen0-check\n# !python -m gke pilot-report"),
         ("md", "## Stage 2b (GPU, ~3 h): the web loop, 3 generations. Rerun until it says `complete: 3 generations`"),
         ("code", "# !python -m gke a-loop\n# !python -m gke c-capmetrics --loop florence_s0\n# !python -m gke pilot-report"),
-        ("md", "## Stage 3 (GPU, ~3-4 h): the strategies, two seeds. Rerun if the session ends early"),
-        ("code", "# !python -m gke b-batch --loop florence_s0 --inits gate --strategies R0,R1,R4,R5,R7,R8,R10,R11,R12 --seeds 0,1\n"
+        ("md", "## Stage 3 (GPU, ~5-6 h): the strategies on the BERT tower, two seeds. Rerun if the session ends early"),
+        ("code", "# !python -m gke b-batch --loop florence_s0 --inits bert --strategies R0,R1,R4,R5,R7,R8,R10,R11,R12 --seeds 0,1\n"
                  "# !python -m gke c-stats\n# !python -m gke pilot-report"),
         ("code", "!python -m gke results"),
     ],

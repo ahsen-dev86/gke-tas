@@ -137,7 +137,10 @@ def build(cfg, store):
         "; ".join(parts) or "n/a", f"selective gap >= {good} pts in some text setup (WEAK from {weak})",
         _verdict_high(best * 100 if not np.isnan(best) else best, good, weak),
         f"Gate chose text init: {chosen or 'none yet'}. Best setup here: {best_init or 'n/a'}.")
-    init = chosen or best_init or cfg.train.text_init
+    # Q6-Q8 read the tower Stage 3 actually trained on the loop (it may differ from the gate's pick)
+    loop_runs = df[(df["kind"] == "train") & (df["x.loop"] == cfg.caption.loop_name)] if len(df) else df
+    ran = loop_runs["x.text_init"].dropna().value_counts() if len(loop_runs) else pd.Series(dtype=int)
+    init = ran.index[0] if len(ran) else (chosen or best_init or cfg.train.text_init)
 
     # Q3: cost
     tm = _latest(df, "timing")
