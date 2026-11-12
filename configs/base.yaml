@@ -65,7 +65,7 @@ caption:
 
 embed:
   encoders:
-    clip: {arch: ViT-B-32, pretrained: openai}
+    clip: {arch: ViT-B-32-quickgelu, pretrained: openai}   # OpenAI's weights were trained with QuickGELU
     siglip: {arch: ViT-B-16-SigLIP, pretrained: webli}
   batch_size: 256
 

@@ -70,7 +70,26 @@ class _Prep(torch.utils.data.Dataset):
         return k, self.pre(img)
 
 
+def ensure_arch(cfg, store, encoder):
+    """Caches made with a different model (arch or weights) are wrong, not just old: delete them.
+    Each cache folder carries ARCH.txt; a folder without it predates this check and is treated as stale.
+    Call only from a parent process (workers cannot delete)."""
+    e = cfg.embed.encoders[encoder]
+    tag = f"{e['arch']}|{e['pretrained']}"
+    for rel in (_rel(encoder), f"bench/{encoder}"):
+        mark = f"{rel}/ARCH.txt"
+        p = store.pull(mark)
+        if p and p.read_text().strip() == tag:
+            continue
+        if store.exists(rel):
+            log(f"[cache] {rel} was made with another model (now {tag}): deleting it so it is rebuilt")
+            store.delete(rel)
+        store.path(mark).write_text(tag)
+        store.push(mark)
+
+
 def run_embed(cfg, store, encoder, child_args):
+    ensure_arch(cfg, store, encoder)
     final = _rel(encoder) + "/test.npy"
     if store.pull(final) and store.pull(_rel(encoder) + "/train.npy"):
         log(f"[b-embed] {encoder} embeddings already cached")

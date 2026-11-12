@@ -184,6 +184,8 @@ def run(args, cfg, store, child):
         sim(cfg, store)
     elif c == "c-bench":
         from gke import gpus
+        from gke.train.embed import ensure_arch
+        ensure_arch(cfg, store, args.encoder)
         names = args.names.split(",") if args.names else list(cfg.eval.benchmarks)
         todo = [n for n in names if not store.pull(f"bench/{args.encoder}/{n}.npz")]
         gpus.run_queue([[*child, "_bench", "--encoder", args.encoder, "--name", n] for n in todo],
