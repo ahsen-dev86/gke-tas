@@ -151,9 +151,10 @@ def run(args, cfg, store, child):
         from gke.caption.loop import run_loop
         run_loop(cfg, store, child)
     elif c == "a-gen0-check":
-        from gke.caption.loop import run_caption_pass
+        from gke.caption.loop import discard_stale, run_caption_pass
         from gke.eval.caption_metrics import run_gen0_check
         os.environ["GKE_CHECK_N"] = str(args.n)
+        discard_stale(cfg, store, cfg.caption.loop_name)
         if run_caption_pass(cfg, store, cfg.caption.loop_name, 0, "check", child):
             run_gen0_check(cfg, store, cfg.caption.loop_name)
     # ---- B ----

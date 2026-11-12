@@ -32,8 +32,28 @@ def model_rel(loop, gen):
     return f"captioners/{loop}/gen{gen}"
 
 
+LOSS_VERSION = 2  # 2 = Florence-2 loss with a single label shift (see caption/models.py Florence.loss)
+
+
 def complete(store, rel) -> bool:
     return store.exists(f"{rel}/_COMPLETE")
+
+
+def discard_stale(cfg, store, loop):
+    """A captioner fine-tuned with the old, double-shifted Florence loss writes garbled captions. If generation 0
+    of this loop was made that way, delete the loop's captioners and captions so they are rebuilt."""
+    if cfg.caption.family != "florence":
+        return
+    p = store.pull(f"{model_rel(loop, 0)}/_COMPLETE")
+    if not p:
+        return
+    import json
+    if json.loads(p.read_text()).get("loss_version") == LOSS_VERSION:
+        return
+    log(f"[a-loop] {loop}: captioners were fine-tuned with the old Florence loss; deleting them and their captions")
+    for rel in (f"captioners/{loop}", f"captions/{loop}"):
+        if store.exists(rel):
+            store.delete(rel)
 
 
 def train_rows(cfg, store) -> pd.DataFrame:
@@ -207,7 +227,8 @@ def finetune_worker(cfg, store, loop, gen, max_steps=None):
         out = store.path(model_rel(loop, gen) + "/_x").parent
         cap.model.half()  # final weights in fp16: half the disk, same captions
         cap.save(out)
-        write_json(out / "_COMPLETE", {"steps": total, "images": len(rows), "seconds": time.time() - t0})
+        write_json(out / "_COMPLETE", {"steps": total, "images": len(rows), "seconds": time.time() - t0,
+                                         "loss_version": LOSS_VERSION})
         log(f"[finetune {loop} gen{gen}] done -> {model_rel(loop, gen)}")
     if world > 1:
         dist.barrier()
@@ -307,6 +328,7 @@ def run_finetune(cfg, store, loop, gen, child_args, max_steps=None):
 def run_loop(cfg, store, child_args):
     budget = Budget(cfg.budget.hours)
     loop, K = cfg.caption.loop_name, int(cfg.caption.n_generations)
+    discard_stale(cfg, store, loop)
     steps = []
     if float(cfg.caption.gen0.alt_fraction) < 1.0:
         steps.append(("base", 0))

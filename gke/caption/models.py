@@ -32,6 +32,8 @@ class Florence:
         # saved with the processor, which then cuts the 577 image tokens at inference
         self.label_tok = copy.deepcopy(self.tok)
         self.dtype = self.model.dtype
+        tc = self.model.config.text_config  # kept here: under DDP self.model is a wrapper without .config
+        self.pad_id, self.dec_start_id = tc.pad_token_id, tc.decoder_start_token_id
         gc = self.model.generation_config
         self.start = [gc.decoder_start_token_id, gc.forced_bos_token_id if gc.forced_bos_token_id is not None
                       else self.tok.bos_token_id]
@@ -71,7 +73,15 @@ class Florence:
         lab = self.label_tok(targets, return_tensors="pt", padding=True, truncation=True,
                              max_length=int(self.cfg.caption.max_new_tokens) + 16).input_ids.to(self.device)
         lab[lab == self.label_tok.pad_token_id] = -100
-        return self.model(input_ids=x["input_ids"], pixel_values=x["pixel_values"], labels=lab).loss
+        # Not model(labels=...).loss: in transformers 4.57 Florence-2 shifts the labels right to make the decoder
+        # inputs and then ALSO shifts them left inside ForCausalLMLoss, so each position is scored against the
+        # token two steps ahead (pretrained loss starts near ln(vocab) ~ 10.8). Shift once, score unshifted.
+        from transformers.models.florence2.modeling_florence2 import shift_tokens_right
+        dec = shift_tokens_right(lab, self.pad_id, self.dec_start_id)
+        logits = self.model(input_ids=x["input_ids"], pixel_values=x["pixel_values"],
+                            decoder_input_ids=dec).logits
+        return torch.nn.functional.cross_entropy(logits.float().reshape(-1, logits.shape[-1]), lab.reshape(-1),
+                                                 ignore_index=-100)
 
     def save(self, out_dir):
         _clean_tokenizer(self.tok)

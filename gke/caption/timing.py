@@ -27,7 +27,9 @@ def run_timing(cfg, store, child, n_images, n_steps):
     t = time.time()
     L.run_finetune(c, store, name, 0, child, max_steps=n_steps)
     ft = c.caption.finetune
-    step_s = (time.time() - t) / n_steps
+    # the subset may hold fewer steps than asked for (2,000 images = 31 steps on 2 GPUs): divide by steps run
+    steps_run = min(n_steps, max(1, n_images // (int(ft.batch_size) * int(ft.grad_accum) * max(1, _gpus()))))
+    step_s = (time.time() - t) / steps_run
     imgs_ft = int(ft.subset or n_train)
     steps_full = imgs_ft // (int(ft.batch_size) * int(ft.grad_accum) * max(1, _gpus()))
     plain_h = cap_s * n_train / 3600
