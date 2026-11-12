@@ -17,6 +17,31 @@ from gke.env import secret, work_dir
 from gke.log import log
 
 
+class _lock:
+    """Cross-process file lock (Linux/Kaggle: fcntl). Where fcntl is missing (Windows), it does nothing:
+    local tests run one process at a time."""
+
+    def __init__(self, path: Path):
+        self.path = Path(path)
+        self.fh = None
+
+    def __enter__(self):
+        try:
+            import fcntl
+        except ImportError:
+            return self
+        self.path.parent.mkdir(parents=True, exist_ok=True)
+        self.fh = open(self.path, "a")
+        fcntl.flock(self.fh, fcntl.LOCK_EX)
+        return self
+
+    def __exit__(self, *a):
+        if self.fh:
+            import fcntl
+            fcntl.flock(self.fh, fcntl.LOCK_UN)
+            self.fh.close()
+
+
 def _retry(fn, what, tries=10):
     for i in range(tries):
         try:
@@ -167,12 +192,15 @@ class Store:
         return (self.root / rel).exists() or bool(self.remote_files(rel))
 
     def pull(self, rel, required=False):
-        """Make `rel` (file or folder) available locally; merges remote files into a local folder."""
+        """Make `rel` (file or folder) available locally; merges remote files into a local folder.
+        Safe when several processes (one per GPU) pull the same artifact at once: one downloads, the
+        others wait on a lock and then find it already there."""
         local = self.root / rel
         if self.remote and self.remote_files(rel):
-            have = local.exists() and (local.is_file() or any(local.rglob("*")))
-            if not have or local.is_dir():
-                self.remote.download(rel, self.root)
+            with _lock(self.root / ".locks" / (rel.strip("/").replace("/", "__") + ".lock")):
+                have = local.exists() and (local.is_file() or any(local.rglob("*")))
+                if not have or local.is_dir():
+                    self.remote.download(rel, self.root)
         if local.exists():
             return local
         if required:
