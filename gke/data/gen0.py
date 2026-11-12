@@ -84,6 +84,10 @@ def shards_dir(cfg) -> Path:
         return local
     for tar in sorted(env.input_dir().glob("**/00000.tar")):
         return tar.parent
+    # A Kaggle Dataset made from notebook output unpacks each NNNNN.tar into a folder NNNNN/ of .jpg/.json
+    for d in sorted(env.input_dir().glob("**/00000")):
+        if d.is_dir() and next(d.glob("*.jpg"), None) is not None:
+            return d.parent
     raise FileNotFoundError(
         "No image shards found. Member A: run `a-download`. Members B/C: attach the team's images "
         "Kaggle Dataset to this notebook (Add Input -> Your Datasets / Shared with you).")
@@ -156,19 +160,40 @@ def load_meta(store, split=None) -> pd.DataFrame:
 
 
 class ImageReader:
-    """Random access to one image by (shard, offset, size); safe inside DataLoader workers."""
+    """Random access to one image; safe inside DataLoader workers.
+    Tar shards (NNNNN.tar): read by (offset, size). Unpacked shards (folder NNNNN/, as Kaggle makes when a
+    notebook output becomes a Dataset): find the image by its key, from the .json files next to it."""
 
     def __init__(self, shard_dir: Path):
         self.dir = Path(shard_dir)
         self._fh = {}
+        self._idx = {}
 
-    def __call__(self, shard, offset, size):
+    def __call__(self, shard, offset, size, key=None):
         from PIL import Image
-        fh = self._fh.get(shard)
-        if fh is None:
-            fh = self._fh[shard] = open(self.dir / shard, "rb")
-        fh.seek(int(offset))
-        return Image.open(io.BytesIO(fh.read(int(size)))).convert("RGB")
+        tar = self.dir / shard
+        if tar.is_file():
+            fh = self._fh.get(shard)
+            if fh is None:
+                fh = self._fh[shard] = open(tar, "rb")
+            fh.seek(int(offset))
+            return Image.open(io.BytesIO(fh.read(int(size)))).convert("RGB")
+        if key is None:
+            raise FileNotFoundError(f"{tar} is not a file and no key was given to find the unpacked image")
+        return Image.open(self._unpacked(shard)[key]).convert("RGB")
+
+    def _unpacked(self, shard):
+        idx = self._idx.get(shard)
+        if idx is None:
+            folder = self.dir / Path(shard).stem
+            idx = {}
+            for js in folder.glob("*.json"):
+                k = json.loads(js.read_text()).get("gke_key")
+                jpg = js.with_suffix(".jpg")
+                if k is not None and jpg.exists():
+                    idx[k] = jpg
+            self._idx[shard] = idx
+        return idx
 
 
 class ImageDataset:
@@ -183,7 +208,7 @@ class ImageDataset:
 
     def __getitem__(self, i):
         k, s, o, z = self.rows[i]
-        return k, self.reader(s, o, z)
+        return k, self.reader(s, o, z, k)
 
 
 def collate_keep(batch):

@@ -28,7 +28,7 @@ def worker(cfg, store):
         part = meta[meta["shard"] == s]
         rows = []
         for r in part.itertuples(index=False):
-            res = reader.readtext(np.array(img(r.shard, r.offset, r.size)), detail=0)
+            res = reader.readtext(np.array(img(r.shard, r.offset, r.size, r.key)), detail=0)
             words = " ".join(res).split()
             rows.append({"key": r.key, "ocr_words": len(words), "ocr_text": " ".join(words)[:300]})
         df = pd.DataFrame(rows)
