@@ -47,7 +47,55 @@ def _check_disk(min_gb=12):
         raise SystemExit(f"Only {free:.1f} GB free at {ROOT}; the smoke test needs about {min_gb} GB. Stopping.")
 
 
+def _unpack_shards():
+    """Turn each NNNNN.tar into a folder NNNNN/ of files, as Kaggle does when notebook output becomes a Dataset
+    (the pilot reads its images that way)."""
+    import tarfile
+    d = ROOT / "work" / "images" / "shards"
+    for tar in sorted(d.glob("*.tar")):
+        out = d / tar.stem
+        out.mkdir(exist_ok=True)
+        with tarfile.open(tar) as tf:
+            tf.extractall(out, filter="data")
+        tar.unlink()
+    print(f">>> shards unpacked into folders under {d}", flush=True)
+
+
+def run_pilot_smoke():
+    """The pilot's remaining path (stages 2a, 2b, 3) on tiny data, in its own local store: unpacked image
+    folders, base-model captions mixed into Generation 0, the BERT tower, two seeds, c-stats and pilot-report."""
+    shutil.rmtree(ROOT, ignore_errors=True)
+    ROOT.mkdir(parents=True, exist_ok=True)
+    _check_disk(8)
+    t0 = time.time()
+    P = ["--set", "caption.gen0.alt_fraction=0.5"]
+    _run(["a-urls"], "P")
+    _run(["a-download"], "P")
+    _run(["a-index"], "P")
+    _run(["c-concepts"], "P")
+    _unpack_shards()
+    _run(["c-e0", "--rows", "200"], "P")
+    _run(["c-sim"], "P")
+    _run(["b-embed", "--encoder", "clip"], "P")
+    _run(["c-bench", "--encoder", "clip"], "P")
+    _run(["b-gate"], "P")
+    _run([*P, "a-timing", "--images", "8", "--steps", "2"], "P")
+    _run([*P, "--set", "caption.n_generations=0", "a-loop"], "P")
+    _run([*P, "a-gen0-check", "--n", "6"], "P")
+    _run([*P, "a-loop"], "P")
+    _run([*P, "c-capmetrics", "--loop", "florence_s0"], "P")
+    _run([*P, "b-batch", "--loop", "florence_s0", "--inits", "bert",
+          "--strategies", "R0,R1,R4,R5,R7,R8,R10,R11,R12", "--seeds", "0,1"], "P")
+    _run([*P, "c-stats"], "P")
+    _run([*P, "pilot-report"], "P")
+    print(f"\nPILOT SMOKE TEST PASSED in {(time.time() - t0) / 60:.1f} min. "
+          "The numbers above are meaningless (tiny data); only 'it ran' matters.")
+    shutil.rmtree(ROOT, ignore_errors=True)
+
+
 def run_smoke(only=None, fresh=False, keep=False):
+    if only == "P":
+        return run_pilot_smoke()
     if fresh:
         shutil.rmtree(ROOT, ignore_errors=True)
     ROOT.mkdir(parents=True, exist_ok=True)

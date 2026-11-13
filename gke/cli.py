@@ -39,7 +39,7 @@ def build_parser():
     add("status", "what exists in the shared store")
     add("results", "collect every ledger record into results/all_results.csv")
     s = add("smoke", "end-to-end smoke test on tiny data (run this first on Kaggle)")
-    s.add_argument("--only", default=None, help="A, B or C: smoke-test one member's steps")
+    s.add_argument("--only", default=None, help="A, B or C: smoke-test one member's steps; P: the pilot's stages 2a-3")
     s.add_argument("--fresh", action="store_true", help="delete earlier smoke-test outputs first")
     s.add_argument("--keep", action="store_true", help="keep the smoke outputs afterwards (they are deleted by default)")
     # member A

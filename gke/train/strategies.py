@@ -133,7 +133,7 @@ def build(cfg, store, loop, gen, strategy, seed=0):
             out = _anchor_rest(store, loop, gen, base, set())
         elif strategy == "R12":
             out = base.merge(anc, on="key", how="left")
-            has = out["anchors"].map(lambda a: a is not None and len(a) > 0)
+            has = out["anchors"].map(lambda a: isinstance(a, (list, np.ndarray)) and len(a) > 0)
             out.loc[has, "caption"] = out.loc[has, "caption"].str.rstrip(". ") + ". " + \
                 out.loc[has, "anchors"].map(lambda a: ", ".join(a))
             out.loc[has, "source"] = "fused"
@@ -144,7 +144,8 @@ def build(cfg, store, loop, gen, strategy, seed=0):
     alt = out["source"] == "alt"
     out.loc[alt, "alt_words"] = _words(out.loc[alt, "caption"])
     ak = out["source"].isin(["anchored", "fused"])
-    out.loc[ak, "alt_words"] = out.loc[ak, "anchors"].map(lambda a: sum(len(x.split()) for x in a))
+    out.loc[ak, "alt_words"] = out.loc[ak, "anchors"].map(
+        lambda a: sum(len(x.split()) for x in a) if isinstance(a, (list, np.ndarray)) else 0).astype(int)
     out = out[["key", "caption", "source", "alt_words"]].dropna(subset=["caption"]).reset_index(drop=True)
     info.update({"n": len(out), "alt_words_per_image": float(out["alt_words"].mean()),
                  "sources": out["source"].value_counts().to_dict()})

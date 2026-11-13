@@ -81,17 +81,21 @@ def shards_dir(cfg) -> Path:
     if cfg.data.images_dir not in (None, "auto"):
         return Path(cfg.data.images_dir)
     local = env.work_dir() / "images" / "shards"
-    if list(local.glob("*.tar")):
+    if list(local.glob("*.tar")) or _unpacked_shard(local / "00000"):
         return local
     for tar in sorted(env.input_dir().glob("**/00000.tar")):
         return tar.parent
     # A Kaggle Dataset made from notebook output unpacks each NNNNN.tar into a folder NNNNN/ of .jpg/.json
     for d in sorted(env.input_dir().glob("**/00000")):
-        if d.is_dir() and next(d.glob("*.jpg"), None) is not None:
+        if _unpacked_shard(d):
             return d.parent
     raise FileNotFoundError(
         "No image shards found. Member A: run `a-download`. Members B/C: attach the team's images "
         "Kaggle Dataset to this notebook (Add Input -> Your Datasets / Shared with you).")
+
+
+def _unpacked_shard(d: Path) -> bool:
+    return d.is_dir() and next(d.glob("*.jpg"), None) is not None
 
 
 def download(cfg, store):

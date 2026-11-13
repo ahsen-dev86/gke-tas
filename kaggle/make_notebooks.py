@@ -102,6 +102,9 @@ CELLS = {
                "The log should show `gpus=2` near the top."),
         ("code", "# !python -m gke b-embed --encoder clip\n# !python -m gke c-bench --encoder clip\n"
                  "# !python -m gke b-gate\n# !python -m gke pilot-report"),
+        ("md", "## Test run (GPU, ~30 min): stages 2a, 2b and 3 on tiny data in a throwaway store. "
+               "Run it alone first; it must end with PILOT SMOKE TEST PASSED"),
+        ("code", "# !python -m gke smoke --only P\n"),
         ("md", "## Stage 2a (GPU, ~1 h): cost and the Generation-0 captioner. Read Q3 and Q4 before going on"),
         ("code", "# !python -m gke a-timing\n# !python -m gke --set caption.n_generations=0 a-loop   # Generation 0 only\n"
                  "# !python -m gke a-gen0-check\n# !python -m gke pilot-report"),
