@@ -48,9 +48,15 @@ def discard_stale(cfg, store, loop):
     if not p:
         return
     import json
-    if json.loads(p.read_text()).get("loss_version") == LOSS_VERSION:
+    done = json.loads(p.read_text())
+    frac = float(cfg.caption.gen0.alt_fraction)
+    if done.get("loss_version") != LOSS_VERSION:
+        why = "were fine-tuned with the old Florence loss"
+    elif float(done.get("alt_fraction", 1.0)) != frac:
+        why = f"were trained with caption.gen0.alt_fraction={done.get('alt_fraction', 1.0)} (now {frac})"
+    else:
         return
-    log(f"[a-loop] {loop}: captioners were fine-tuned with the old Florence loss; deleting them and their captions")
+    log(f"[a-loop] {loop}: captioners {why}; deleting them and their captions")
     for rel in (f"captioners/{loop}", f"captions/{loop}"):
         if store.exists(rel):
             store.delete(rel)
@@ -228,7 +234,8 @@ def finetune_worker(cfg, store, loop, gen, max_steps=None):
         cap.model.half()  # final weights in fp16: half the disk, same captions
         cap.save(out)
         write_json(out / "_COMPLETE", {"steps": total, "images": len(rows), "seconds": time.time() - t0,
-                                         "loss_version": LOSS_VERSION})
+                                         "loss_version": LOSS_VERSION,
+                                         "alt_fraction": float(cfg.caption.gen0.alt_fraction)})
         log(f"[finetune {loop} gen{gen}] done -> {model_rel(loop, gen)}")
     if world > 1:
         dist.barrier()

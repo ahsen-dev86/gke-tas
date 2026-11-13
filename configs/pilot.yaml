@@ -15,6 +15,8 @@ caption:
   loop_name: florence_s0            # the pilot store is separate, so the name can stay
   n_generations: 3
   keep_captioner_gens: [0, 1, 3]
+  gen0:
+    alt_fraction: 0.3               # pilot 2a: 1.0 kept 26% of names vs the real recaptioner's 7%
 
 train:
   steps: 260                        # same ~3.3 passes over the data as the main study (1500 x 512 on 230k)

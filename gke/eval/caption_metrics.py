@@ -43,11 +43,30 @@ def compare(cfg, alt_con: pd.DataFrame, captions: pd.DataFrame, vocab, with_ner=
     m.update(text_stats(df["caption"].tolist()))
     if with_ner:  # invented entities: NER on the captions themselves
         ex = C.extract(df["caption"].tolist(), cfg)
-        inv = [len([e for e in x["ents"] if e not in set(es)]) / len(x["ents"])
+        alts = df["alt"].map(C.norm).tolist() if "alt" in df else [""] * len(df)
+        real_ents = {c[2:] for c in real if c.startswith("e:")}
+        # Only names the Gen-0 data knows as real entities count: spaCy also tags product phrases in short captions
+        # ("china cabinet", "roasted green beans"), which are not names. A name is invented only if it is not in the
+        # alt-text at all, not just missing from the alt-text's own entity list ("honda" in "Honda Accord 2Dr ...").
+        names = [[e for e in x["ents"] if e in real_ents] for x in ex]
+        inv_lists = [[e for e in ns if not _in_text(e, a)] for ns, a in zip(names, alts)]
+        rates = [len(i) / len(ns) for i, ns in zip(inv_lists, names) if ns]
+        m["invented_entity_rate"] = float(np.mean(rates)) if rates else 0.0
+        m["n_with_name"] = len(rates)
+        raw = [len([e for e in x["ents"] if e not in set(es)]) / len(x["ents"])
                for x, es in zip(ex, df["ents"]) if x["ents"]]
-        m["invented_entity_rate"] = float(np.mean(inv)) if inv else 0.0
-        df["invented"] = [[e for e in x["ents"] if e not in set(es)] for x, es in zip(ex, df["ents"])]
+        m["invented_entity_rate_raw"] = float(np.mean(raw)) if raw else 0.0  # the old, noisy measure
+        df["invented"] = inv_lists
+        df["caption_ents"] = [x["ents"] for x in ex]
     return m, df
+
+
+def _in_text(ent, text):
+    """The name, or one of its longer words, appears in the text (both normalised, lower case)."""
+    if ent in text:
+        return True
+    words = set(text.split())
+    return any(w in words for w in ent.split() if len(w) >= 4)
 
 
 def run_capmetrics(cfg, store, loop):
@@ -79,16 +98,18 @@ def run_gen0_check(cfg, store, loop):
     caps = pd.read_parquet(store.pull(f"captions/{loop}/gen0/check.parquet", required=True))
     con = C.load(store, "concepts")
     vocab = C.load(store, "vocab")
-    m, df = compare(cfg, con, caps[["key", "caption"]], vocab, with_ner=True)
+    from gke.data.gen0 import load_meta
+    caps = caps[["key", "caption"]].merge(load_meta(store, "test")[["key", "alt"]], on="key")
+    m, df = compare(cfg, con, caps, vocab, with_ner=True)
     e0 = store.pull("analysis/e0.json")
     if e0:
         target = json.loads(e0.read_text())["entity_retention"]
         m["e0_target_entity_retention"] = target
         m["calibration_gap"] = m["entity_retention"] - target if m["entity_retention"] is not None else None
     ledger.record(store, cfg, f"gen0check__{loop}", "gen0check", m, {"loop": loop})
-    from gke.data.gen0 import load_meta
-    sheet = df.merge(load_meta(store, "test")[["key", "url", "alt"]], on="key")
-    sheet = sheet.sample(n=min(200, len(sheet)), random_state=0)[["key", "url", "alt", "caption", "invented"]]
+    sheet = df.merge(load_meta(store, "test")[["key", "url"]], on="key")
+    sheet = sheet.sample(n=min(200, len(sheet)), random_state=0)[["key", "url", "alt", "caption", "caption_ents",
+                                                                   "invented"]]
     sheet["invented_ok (y/n)"] = ""
     rel = f"handcheck/gen0_captions_{loop}.csv"
     sheet.to_csv(store.path(rel), index=False)
