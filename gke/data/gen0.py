@@ -10,6 +10,7 @@ meta.parquet is the contract every other step reads (docs/DATA_CONTRACTS.md):
 import html
 import io
 import json
+import os
 import re
 import tarfile
 from pathlib import Path
@@ -186,14 +187,35 @@ class ImageReader:
         idx = self._idx.get(shard)
         if idx is None:
             folder = self.dir / Path(shard).stem
+            idx = self._idx[shard] = self._by_name(folder)
+            if idx is not None:
+                return idx
             idx = {}
-            for js in folder.glob("*.json"):
+            for js in folder.glob("*.json"):  # slow fallback: open every .json in the folder
                 k = json.loads(js.read_text()).get("gke_key")
                 jpg = js.with_suffix(".jpg")
                 if k is not None and jpg.exists():
                     idx[k] = jpg
             self._idx[shard] = idx
         return idx
+
+    @staticmethod
+    def _by_name(folder):
+        """Map keys to files from the file names alone. img2dataset names each sample by its row in our URL
+        list (shard * 10,000 + row), and our key gNNNNNNN is that same row, so int(stem) == int(key[1:]).
+        Opening ~10,000 .json files per folder on Kaggle's input disk took ~8 minutes; one directory listing
+        does not. Checked against a few .json files; returns None (use the slow scan) if they disagree."""
+        jpgs = {}
+        for name in os.listdir(folder):
+            if name.endswith(".jpg") and name[:-4].isdigit():
+                jpgs[f"g{int(name[:-4]):07d}"] = folder / name
+        if not jpgs:
+            return None
+        for k in list(jpgs)[:: max(1, len(jpgs) // 5)][:5]:
+            js = jpgs[k].with_suffix(".json")
+            if not js.exists() or json.loads(js.read_text()).get("gke_key") != k:
+                return None
+        return jpgs
 
 
 class ImageDataset:
