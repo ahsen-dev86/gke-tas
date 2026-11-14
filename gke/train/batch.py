@@ -51,6 +51,8 @@ def _prepare(cfg, store, loop, strategies, gens):
             continue
         if any(s in strategies for s in ("R6", "R7", "R10")):
             C.caption_counts(cfg, store, loop, g, plain)
+        if "R13" in strategies:
+            store.pull(f"captions/{loop}/gen{g}/fused.parquet")
         if loop != "llava" and any(s in strategies for s in ("R8", "R10", "R11")):
             store.pull(f"captions/{loop}/gen{g}/anchored.parquet")
 
@@ -60,7 +62,7 @@ def run_batch(cfg, store, args, child):
     gens = [int(x) for x in args.gens.split(",")] if args.gens else None
     if args.loop == "llava":
         gens = [1]
-        strategies = [s for s in strategies if s not in ("R2", "R8", "R10", "R11")] or strategies
+        strategies = [s for s in strategies if s not in ("R8", "R10", "R11")] or strategies
     seeds = [int(x) for x in args.seeds.split(",")]
     inits = args.inits.split(",") if args.inits else [cfg.train.text_init]
     if inits == ["gate"]:

@@ -10,9 +10,10 @@ into exactly one training caption per pair, and counts how many alt-text words r
   R10 TAS             targeted 5% keep alt-text, the rest anchored
   R11 random+anchor   random 5% keep alt-text, the rest anchored
   R12 fusion          plain caption + ", ".join(anchors) appended; no generation
+  R13 LLM fusion      an LLM merges alt-text and the AI caption (VeCLIP/LaCLIP-style baseline; `b-fuse` first)
 
 Loop "llava" is the external Generation 1 (Recap-DataComp-1B's LLaMA-3 captions); it has no anchored
-captions, so only R0-R7 and R12 run on it. Member B uses it to develop before member A's loop exists.
+captions, so only R0-R7, R12 and R13 run on it. Member B uses it to develop before member A's loop exists.
 """
 import json
 
@@ -25,7 +26,7 @@ from gke.text import concepts as C
 
 RANDOM = {"R3": 0.01, "R4": 0.05, "R5": 0.20, "R5b": 0.50}
 TARGETED = {"R6": 0.01, "R7": 0.05}
-ALL = ["R0", "R1", "R2", "R3", "R4", "R5", "R5b", "R6", "R7", "R8", "R10", "R11", "R12"]
+ALL = ["R0", "R1", "R2", "R3", "R4", "R5", "R5b", "R6", "R7", "R8", "R10", "R11", "R12", "R13"]
 
 
 def m_hat(cfg, store) -> float:
@@ -137,6 +138,12 @@ def build(cfg, store, loop, gen, strategy, seed=0):
             out.loc[has, "caption"] = out.loc[has, "caption"].str.rstrip(". ") + ". " + \
                 out.loc[has, "anchors"].map(lambda a: ", ".join(a))
             out.loc[has, "source"] = "fused"
+        elif strategy == "R13":
+            f = pd.read_parquet(store.pull(f"captions/{loop}/gen{gen}/fused.parquet", required=True))
+            out = base.merge(f[["key", "caption"]].rename(columns={"caption": "fz"}), on="key", how="left")
+            out["plain_cap"] = out["caption"]
+            out["caption"] = out["fz"].fillna(out["caption"])  # an image the LLM skipped keeps its AI caption
+            out = out.drop(columns=["fz"]).assign(source="llmfused")
         else:
             raise ValueError(f"unknown strategy {strategy}")
     out = out.merge(anc, on="key", how="left", suffixes=("", "_a")) if "anchors" not in out else out
@@ -146,6 +153,11 @@ def build(cfg, store, loop, gen, strategy, seed=0):
     ak = out["source"].isin(["anchored", "fused"])
     out.loc[ak, "alt_words"] = out.loc[ak, "anchors"].map(
         lambda a: sum(len(x.split()) for x in a) if isinstance(a, (list, np.ndarray)) else 0).astype(int)
+    lf = out["source"] == "llmfused"
+    if lf.any():  # original words the LLM carried over: in the alt-text but not in the AI caption it started from
+        w = lambda t: set(str(t).lower().split())
+        out.loc[lf, "alt_words"] = [len((w(c) & w(a)) - w(p)) for c, a, p in
+                                    zip(out.loc[lf, "caption"], out.loc[lf, "alt"], out.loc[lf, "plain_cap"])]
     out = out[["key", "caption", "source", "alt_words"]].dropna(subset=["caption"]).reset_index(drop=True)
     info.update({"n": len(out), "alt_words_per_image": float(out["alt_words"].mean()),
                  "sources": out["source"].value_counts().to_dict()})

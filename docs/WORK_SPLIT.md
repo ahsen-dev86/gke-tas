@@ -1,3 +1,5 @@
+> **Superseded.** This page describes the pre-pilot plan. The main study is run as described in [MAIN_STUDY.md](MAIN_STUDY.md).
+
 # Who does what
 
 The work is split by pipeline layer, so each member owns one stage and depends on the others only through

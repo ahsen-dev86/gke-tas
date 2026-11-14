@@ -1,3 +1,5 @@
+> **Superseded.** This page describes the pre-pilot plan. The main study is run as described in [MAIN_STUDY.md](MAIN_STUDY.md).
+
 # Member A: data and the caption loop
 
 You make Generation 0 and then run the web loop: a captioner learns from alt-text, rewrites every

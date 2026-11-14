@@ -103,6 +103,8 @@ def run_stats(cfg, store):
     rows = []
     for (loop, gen, enc, init, seed), g in df.groupby(key):
         r0 = df[(df["x.strategy"] == "R0") & (df["x.encoder"] == enc) & (df["x.text_init"] == init)]
+        same = r0[pd.to_numeric(r0["x.seed"], errors="coerce") == pd.to_numeric(seed, errors="coerce")]
+        r0 = same if len(same) else r0  # the R0 of the same seed when it exists
         r1 = g[g["x.strategy"] == "R1"]
         if not len(r0) or not len(r1):
             continue
@@ -118,6 +120,10 @@ def run_stats(cfg, store):
     rec = pd.DataFrame(rows)
     rec.to_csv(store.path("analysis/recovery.csv"), index=False)
     store.push("analysis/recovery.csv")
+    mb = matched_budget(rec)
+    if len(mb):
+        mb.to_csv(store.path("analysis/matched_budget.csv"), index=False)
+        store.push("analysis/matched_budget.csv")
 
     comps = []
     for (loop, gen, enc, init, seed), g in df.groupby(key):
@@ -141,6 +147,44 @@ def run_stats(cfg, store):
     store.push("analysis/comparisons.csv")
     log(f"[c-stats] {len(rec)} recovery rows, {len(comp)} paired comparisons -> analysis/")
     return rec, comp
+
+
+RANDOM_CURVE = ("R1", "R3", "R4", "R5", "R5b", "R0")
+
+
+def matched_budget(rec: pd.DataFrame) -> pd.DataFrame:
+    """Each strategy against random retention given the SAME number of original words per image.
+    Random retention at several rates (R3 1%, R4 5%, R5 20%, R5b 50%, with R1 = none and R0 = all) traces
+    recovery as a function of original words per image; it is interpolated at each strategy's own budget.
+    advantage > 0 = the strategy recovers more than simply keeping that much original text at random."""
+    if not len(rec) or "alt_words_per_image" not in rec:
+        return pd.DataFrame()
+    cols = [c for c in rec.columns if c.startswith("rec.")]
+    out = []
+    for keys, g in rec.groupby(["loop", "gen", "encoder", "text_init", "seed"]):
+        g = g.copy()
+        g["alt_words_per_image"] = pd.to_numeric(g["alt_words_per_image"], errors="coerce")
+        curve = g[g["strategy"].isin(RANDOM_CURVE)].dropna(subset=["alt_words_per_image"])
+        if curve["strategy"].nunique() < 3:
+            continue  # too few points to draw the random curve
+        curve = curve.sort_values("alt_words_per_image")
+        for _, r in g[~g["strategy"].isin(RANDOM_CURVE)].iterrows():
+            x = r["alt_words_per_image"]
+            if pd.isna(x):
+                continue
+            row = dict(zip(["loop", "gen", "encoder", "text_init", "seed"], keys),
+                       strategy=r["strategy"], alt_words_per_image=float(x),
+                       inside_curve=bool(curve["alt_words_per_image"].min() <= x <= curve["alt_words_per_image"].max()))
+            for c in cols:
+                pts = curve.dropna(subset=[c])
+                if len(pts) < 2 or pd.isna(r[c]):
+                    continue
+                base = float(np.interp(x, pts["alt_words_per_image"], pts[c]))
+                row[c] = float(r[c])
+                row["random_" + c] = base
+                row["adv_" + c] = float(r[c]) - base
+            out.append(row)
+    return pd.DataFrame(out)
 
 
 def handcheck_anchors(cfg, store, n=300):

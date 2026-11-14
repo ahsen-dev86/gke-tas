@@ -93,9 +93,73 @@ def run_pilot_smoke():
     shutil.rmtree(ROOT, ignore_errors=True)
 
 
+def _data_steps():
+    _run(["a-urls"], "S")
+    _run(["a-download"], "S")
+    _run(["a-index"], "S")
+    _run(["c-concepts"], "S")
+    _unpack_shards()  # the main study reads images from an unpacked Kaggle Dataset too
+
+
+def run_track_smoke(track):
+    """One main-study track (docs/MAIN_STUDY.md) on tiny data in a throwaway local store. Each member runs
+    their own: A = information loss + generational test, B = downstream with LLaMA-3 recaptions + SigLIP,
+    C = images + the preservation strategy."""
+    shutil.rmtree(ROOT, ignore_errors=True)
+    ROOT.mkdir(parents=True, exist_ok=True)
+    _check_disk(8)
+    t0 = time.time()
+    one = ["--set", "caption.n_generations=1", "--set", "train.generations=[1]", "--set", "train.r1_generations=[1]"]
+    if track == "A":
+        _run(["c-e0", "--rows", "200"], "A")
+        _data_steps()
+        g = ["--set", "caption.loop_name=gen_lr", "--set", "caption.finetune.lr=2.0e-5",
+             "--set", "caption.gen0.alt_fraction=0.3", "--set", "caption.image_subset=16"]
+        _run([*g, "a-loop"], "A")
+        _run([*g, "c-capmetrics", "--loop", "gen_lr"], "A")
+    elif track == "B":
+        lw = ["--set", "eval.benchmarks.letitwag={kind: hf_cls, repo: bethgelab/Let-It-Wag, max_images: 16}"]
+        _run(["a-urls"], "B")
+        _run(["b-fuse", "--loop", "llava"], "B")
+        _run([*lw, "c-bench", "--encoder", "clip"], "B")
+        _run([*lw, "c-bench", "--encoder", "siglip"], "B")
+        _run(["a-download"], "B")
+        _run(["a-index"], "B")
+        _run(["c-concepts"], "B")
+        _unpack_shards()
+        _run(["b-embed", "--encoder", "clip"], "B")
+        _run(["b-embed", "--encoder", "siglip"], "B")
+        _run([*lw, "b-batch", "--loop", "llava", "--inits", "bert,pretrained",
+              "--strategies", "R0,R1,R2,R4,R5,R12,R13", "--seeds", "0,1"], "B")
+        _run([*lw, "--set", "train.encoder=siglip", "b-batch", "--loop", "llava", "--inits", "bert",
+              "--strategies", "R0,R1,R13", "--seeds", "0"], "B")
+        _run(["c-stats"], "B")
+    elif track == "C":
+        _data_steps()
+        _run(["b-embed", "--encoder", "clip"], "C")
+        _run(["c-bench", "--encoder", "clip"], "C")
+        _run([*one, "--set", "caption.gen0.alt_fraction=0.3", "a-loop"], "C")
+        _run([*one, "--set", "caption.gen0.alt_fraction=0.3", "a-gen0-check", "--n", "6"], "C")
+        _run([*one, "c-capmetrics", "--loop", "florence_s0"], "C")
+        _run([*one, "b-fuse", "--loop", "florence_s0"], "C")
+        _run([*one, "b-batch", "--loop", "florence_s0", "--inits", "bert",
+              "--strategies", "R0,R1,R2,R3,R4,R5,R5b,R8,R10,R11,R12,R13", "--seeds", "0,1"], "C")
+        _run([*one, "c-stats"], "C")
+        mb = ROOT / "work" / "store" / "analysis" / "matched_budget.csv"
+        if not mb.exists():
+            raise SystemExit("smoke: c-stats wrote no analysis/matched_budget.csv")
+    else:
+        raise SystemExit("track must be A, B or C")
+    print(f"\nTRACK {track} SMOKE TEST PASSED in {(time.time() - t0) / 60:.1f} min. "
+          "The numbers above are meaningless (tiny data); only 'it ran' matters.")
+    shutil.rmtree(ROOT, ignore_errors=True)
+
+
 def run_smoke(only=None, fresh=False, keep=False):
     if only == "P":
         return run_pilot_smoke()
+    if only in ("MA", "MB", "MC"):
+        return run_track_smoke(only[1])
     if fresh:
         shutil.rmtree(ROOT, ignore_errors=True)
     ROOT.mkdir(parents=True, exist_ok=True)

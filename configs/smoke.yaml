@@ -29,6 +29,8 @@ caption:
   smolvlm_id: HuggingFaceTB/SmolVLM-256M-Instruct
   finetune: {epochs: 1, batch_size: 2, grad_accum: 1, warmup: 1, ckpt_every_min: 1, subset: 8}
   keep_captioner_gens: [0, 1, 2]
+  fuse_model: Qwen/Qwen2.5-0.5B-Instruct
+  fuse_batch: 4
 
 embed:
   batch_size: 8

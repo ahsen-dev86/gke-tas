@@ -1,0 +1,41 @@
+# The main study, revised after the pilot (docs/MAIN_STUDY.md): one primary round of recaptioning on about
+# 100,000 training images, three seeds, BERT-initialised text tower as the primary setup.
+# Every command takes --profile main (the main notebooks set GKE_PROFILE=main, so you never type it).
+
+store:
+  repo_id: gke-tas-lab/gke-artifacts   # the real study's store (the pilot used gke-pilot)
+
+data:
+  parquet_files: [0, 1]             # rows the pilot never used (it used file 2)
+  n_request: 180000                 # ~120,000 images after dead links (the pilot got 67%)
+  n_train: 100000
+  n_test: 10000
+
+caption:
+  loop_name: florence_main
+  n_generations: 1                  # one primary round (Track C); Track A's generational test overrides this
+  keep_captioner_gens: [0, 1]
+  gen0:
+    alt_fraction: 0.3               # calibrated in the pilot: 1.0 kept 26% of names vs the real 7%
+  fuse_model: Qwen/Qwen2.5-1.5B-Instruct
+  fuse_batch: 64
+
+train:
+  loop_name: florence_main
+  text_init: bert                   # primary setup (pilot: the pretrained CLIP text tower shows no selective loss)
+  steps: 650                        # the same ~3.3 passes over the data as the pilot (260 x 512 on 40k)
+  generations: [1]
+  r1_generations: [1]
+
+tas:
+  m_hat: 4                          # measured in the pilot's encoder gate
+
+eval:
+  min_concept_images: 10
+  query_sets: [alt, template]
+  benchmarks:
+    _replace: true
+    renderedsst2: {kind: wds_cls, repo: clip-benchmark/wds_renderedsst2, max_images: 1821}
+    flickr: {kind: wds_ret, repo: clip-benchmark/wds_flickr30k, max_images: 1000}
+    coco: {kind: wds_ret, repo: clip-benchmark/wds_mscoco_captions, max_images: 5000}
+    letitwag: {kind: hf_cls, repo: bethgelab/Let-It-Wag, max_images: 30000}

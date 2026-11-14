@@ -39,7 +39,7 @@ def build_parser():
     add("status", "what exists in the shared store")
     add("results", "collect every ledger record into results/all_results.csv")
     s = add("smoke", "end-to-end smoke test on tiny data (run this first on Kaggle)")
-    s.add_argument("--only", default=None, help="A, B or C: smoke-test one member's steps; P: the pilot's stages 2a-3")
+    s.add_argument("--only", default=None, help="A, B or C: smoke-test one member's steps; P: the pilot's stages 2a-3; MA, MB, MC: one main-study track")
     s.add_argument("--fresh", action="store_true", help="delete earlier smoke-test outputs first")
     s.add_argument("--keep", action="store_true", help="keep the smoke outputs afterwards (they are deleted by default)")
     # member A
@@ -69,6 +69,9 @@ def build_parser():
     b.add_argument("--inits", default=None,
                    help="comma list of text inits; 'gate' = the encoder gate's choice; default train.text_init")
     b.add_argument("--tag", default="")
+    fz = add("b-fuse", "R13: LLM-fused captions (alt-text + AI caption) for one loop generation")
+    fz.add_argument("--loop", required=True)
+    fz.add_argument("--gen", type=int, default=1)
     add("b-gate", "B2: week-2 encoder gate (R0 and R1 on the LLaMA-3 recaptions, three text inits)")
     add("b-gate-report", "B2: compute the gate decision and m_hat from finished runs")
     # member C
@@ -99,6 +102,9 @@ def build_parser():
     w = add("_bench", argparse.SUPPRESS)
     w.add_argument("--encoder", required=True)
     w.add_argument("--name", required=True)
+    w = add("_fuse", argparse.SUPPRESS)
+    w.add_argument("--loop", required=True)
+    w.add_argument("--gen", type=int, default=1)
     add("_rewrite", argparse.SUPPRESS)
     add("_ocr", argparse.SUPPRESS)
     return p
@@ -167,6 +173,9 @@ def run(args, cfg, store, child):
     elif c == "b-batch":
         from gke.train.batch import run_batch
         run_batch(cfg, store, args, child)
+    elif c == "b-fuse":
+        from gke.caption.fuse import run as fuse
+        fuse(cfg, store, args.loop, args.gen, child)
     elif c == "b-gate":
         from gke.train.batch import run_gate
         run_gate(cfg, store, child)
@@ -226,6 +235,9 @@ def run(args, cfg, store, child):
     elif c == "_bench":
         from gke.eval.bench import prepare
         prepare(cfg, store, args.encoder, args.name)
+    elif c == "_fuse":
+        from gke.caption.fuse import worker as fuse_worker
+        fuse_worker(cfg, store, args.loop, args.gen)
     elif c == "_rewrite":
         from gke.eval.rewrite import worker
         worker(cfg, store)

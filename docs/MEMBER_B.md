@@ -1,3 +1,5 @@
+> **Superseded.** This page describes the pre-pilot plan. The main study is run as described in [MAIN_STUDY.md](MAIN_STUDY.md).
+
 # Member B: embeddings, strategies, training
 
 You turn captions into trained models: cache the frozen image embeddings once, then train a text encoder

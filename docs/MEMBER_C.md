@@ -1,3 +1,5 @@
+> **Superseded.** This page describes the pre-pilot plan. The main study is run as described in [MAIN_STUDY.md](MAIN_STUDY.md).
+
 # Member C: concepts, evaluation, analysis
 
 You build what everyone measures with (concepts, anchors, the evaluation sets, benchmarks), run the

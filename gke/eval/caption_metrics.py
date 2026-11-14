@@ -41,6 +41,7 @@ def compare(cfg, alt_con: pd.DataFrame, captions: pd.DataFrame, vocab, with_ner=
     m["entity_retention"], m["n_with_entity"] = _retention(alt_e, cap_sets)
     m["rare_noun_retention"], m["n_with_rare"] = _retention(alt_r, cap_sets)
     m.update(text_stats(df["caption"].tolist()))
+    df["cap_concepts"] = [sorted(c) for c in cap_sets]
     if with_ner:  # invented entities: NER on the captions themselves
         ex = C.extract(df["caption"].tolist(), cfg)
         alts = df["alt"].map(C.norm).tolist() if "alt" in df else [""] * len(df)
@@ -88,6 +89,8 @@ def run_capmetrics(cfg, store, loop):
             caps = pd.read_parquet(store.pull(rel))
             m, _ = compare(cfg, con, caps[["key", "caption"]], vocab)
             ledger.record(store, cfg, rid, "capmetrics", m, {"loop": loop, "gen": k, "mode": mode})
+            log(f"[c-capmetrics] {loop} gen{k} {mode}: entity retention {m['entity_retention']}, "
+                f"rare-noun retention {m['rare_noun_retention']}")
         if not found:
             break
     log(f"[c-capmetrics] {loop}: generations 1..{k - 1} measured")
@@ -138,13 +141,39 @@ def run_e0(cfg, store, n_rows=100000):
     nouns = vocab[(vocab.kind == "noun") & vocab.real]
     thr = float(np.quantile(nouns["f0"], cfg.concepts.rare_noun_quantile)) if len(nouns) else 0
     vocab["rare"] = (vocab.kind == "noun") & vocab.real & (vocab.f0 <= thr)
-    caps = pd.DataFrame({"key": range(len(df)), "caption": df["re_caption"].tolist()})
-    m, _ = compare(cfg, con, caps, vocab)
+    caps = pd.DataFrame({"key": range(len(df)), "caption": df["re_caption"].tolist(),
+                         "alt": df["org_caption"].tolist()})
+    m, mdf = compare(cfg, con, caps, vocab, with_ner=True)
     m["alt_stats"] = text_stats(df["org_caption"].tolist())
     m["n_rows"] = len(df)
     from gke.resume import write_json
     write_json(store.path("analysis/e0.json"), m)
     store.push("analysis/e0.json")
-    ledger.record(store, cfg, "e0_pilot", "e0", m, {"file": name})
-    log(f"[c-e0] entity retention {m['entity_retention']}, rare-noun retention {m['rare_noun_retention']}")
+    # Experiment 1: retention by how common a concept is (log2 frequency bins)
+    real = set(vocab.loc[vocab["real"], "concept"])
+    f0 = dict(zip(vocab["concept"], vocab["f0"]))
+    rows = []
+    for r in mdf.itertuples(index=False):
+        cap = set(r.cap_concepts)
+        for c in ["e:" + e for e in r.ents] + ["n:" + n for n in r.nouns]:
+            if c in real:
+                rows.append((c[0], int(np.floor(np.log2(max(1, f0.get(c, 1))))), c in cap))
+    bins = pd.DataFrame(rows, columns=["kind", "log2_freq_bin", "kept"])
+    bins = (bins.groupby(["kind", "log2_freq_bin"])["kept"].agg(["size", "mean"])
+            .rename(columns={"size": "n_mentions", "mean": "retention"}).reset_index())
+    bins["kind"] = bins["kind"].map({"e": "entity", "n": "noun"})
+    bins.to_csv(store.path("analysis/e0_bins.csv"), index=False)
+    store.push("analysis/e0_bins.csv")
+    # a 100-row sheet to check the automated counts by hand (about an hour)
+    sheet = mdf.sample(n=min(100, len(mdf)), random_state=0)[["alt", "caption", "ents", "caption_ents", "invented"]]
+    sheet = sheet.rename(columns={"caption": "recaption", "ents": "alt_names", "caption_ents": "recaption_names",
+                                  "invented": "introduced_names"})
+    for col in ("names_really_lost (y/n)", "introduced_really_wrong (y/n)", "note"):
+        sheet[col] = ""
+    sheet.to_csv(store.path("handcheck/e0_recaptions.csv"), index=False)
+    store.push("handcheck/e0_recaptions.csv")
+    ledger.record(store, cfg, f"e0__{len(df)}rows", "e0", m, {"file": name})
+    log(f"[c-e0] {len(df)} rows: entity retention {m['entity_retention']}, rare-noun retention "
+        f"{m['rare_noun_retention']}, introduced-name rate {m.get('invented_entity_rate')} "
+        "-> analysis/e0.json, analysis/e0_bins.csv, handcheck/e0_recaptions.csv")
     return m

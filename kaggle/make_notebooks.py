@@ -4,7 +4,7 @@ from pathlib import Path
 
 SETUP = '''# ===== Setup: run this cell first in every session =====
 MEMBER = "{m}"            # your letter
-PROFILE = "{profile}"       # base = the real study; pilot = the litmus test (docs/PILOT.md)
+PROFILE = "{profile}"       # main = the study (docs/MAIN_STUDY.md); pilot = the litmus test (docs/PILOT.md)
 GKE_REF = "main"          # branch, tag or commit of the code to run
 REPO = "ahsen-dev86/gke-tas"
 
@@ -32,56 +32,60 @@ print("GPUs:", [torch.cuda.get_device_name(i) for i in range(torch.cuda.device_c
 
 CELLS = {
     "A": [
-        ("md", "# Member A: data and the caption loop\nGuide: `docs/MEMBER_A.md`. For anything longer than a few "
-               "minutes use **Save Version -> Save & Run All**. Uncomment the step you are on, then save."),
+        ("md", "# Track A (Ahsan): information loss and the generational test\nGuide: `docs/MAIN_STUDY.md`. "
+               "Uncomment one session at a time, then **Save Version -> Save & Run All**."),
         ("code", "!python -m gke status"),
-        ("md", "## One-time check (any new setup): must end with SMOKE TEST PASSED"),
-        ("code", "# !python -m gke smoke --only A"),
-        ("md", "## Week 1: Generation 0 (Accelerator: None)"),
-        ("code", "# !python -m gke a-urls\n# !python -m gke a-download\n# !python -m gke a-index\n"
-                 "# !python -m gke c-concepts   # only if member C has not run it yet"),
-        ("md", "## Week 2: gates (GPU T4 x2)"),
-        ("code", "# !python -m gke a-timing\n# !python -m gke a-loop          # first run trains the Generation-0 captioner\n"
-                 "# !python -m gke a-gen0-check"),
-        ("md", "## Weeks 3-5: the loop. Run again and again until it says `complete: 5 generations`"),
-        ("code", "# !python -m gke a-loop"),
-        ("md", "## Later: E5 second trajectory, X1 SmolVLM"),
-        ("code", "# !python -m gke --set caption.loop_name=florence_s1 --set caption.loop_seed=1 --set caption.n_generations=3 a-loop\n"
-                 "# !python -m gke --set caption.family=smolvlm --set caption.loop_name=smolvlm_s0 --set caption.image_subset=100000 --set caption.n_generations=3 a-loop"),
+        ("md", "## A0 (GPU T4 x2, ~20 min, once): must end with TRACK A SMOKE TEST PASSED"),
+        ("code", "# !python -m gke smoke --only MA"),
+        ("md", "## A1 (Accelerator None, ~1 h): Experiment 1 on 250,000 real LLaMA-3 recaptions. Needs nothing "
+               "from anyone. Then download `handcheck/e0_recaptions.csv` from the Output tab and fill it in (~1 h)"),
+        ("code", "# !python -m gke c-e0 --rows 250000"),
+        ("md", "## A2 (GPU T4 x2, ~3 h): the generational sensitivity test (stronger captioner fine-tune, 20k images). "
+               "Needs the `gke-main-images` dataset attached (Track C's first session makes it)"),
+        ("code", "# !python -m gke --set caption.loop_name=gen_lr --set caption.finetune.lr=2.0e-5 --set caption.n_generations=3 "
+                 "--set caption.image_subset=20000 --set \"caption.keep_captioner_gens=[0,3]\" a-loop\n"
+                 "# !python -m gke c-capmetrics --loop gen_lr"),
+        ("md", "## A3 (optional, GPU, ~3 h): the same loop at the pilot's gentle learning rate, as a matched control"),
+        ("code", "# !python -m gke --set caption.loop_name=gen_base --set caption.finetune.lr=2.0e-6 --set caption.n_generations=3 "
+                 "--set caption.image_subset=20000 --set \"caption.keep_captioner_gens=[0,3]\" a-loop\n"
+                 "# !python -m gke c-capmetrics --loop gen_base"),
         ("code", "!python -m gke results"),
     ],
     "B": [
-        ("md", "# Member B: embeddings, strategies, training\nGuide: `docs/MEMBER_B.md`. Attach the `gke-images` "
-               "dataset. Use **Save Version -> Save & Run All** for long steps."),
+        ("md", "# Track B (Annas): downstream cost of a real recaptioner (LLaMA-3), CLIP and SigLIP\n"
+               "Guide: `docs/MAIN_STUDY.md`. Uncomment one session at a time, then **Save Version -> Save & Run All**."),
         ("code", "!python -m gke status"),
-        ("md", "## One-time check: must end with SMOKE TEST PASSED"),
-        ("code", "# !python -m gke smoke --only B   # needs A's smoke data: run the full `smoke` if unsure"),
-        ("md", "## Week 2: caches and the encoder gate"),
-        ("code", "# !python -m gke b-embed --encoder clip\n# !python -m gke b-gate\n"
-                 "# !python -m gke b-batch --loop llava --strategies R1,R4,R5,R7,R12   # practice while A's loop runs"),
-        ("md", "## Weeks 3-6: main grid (rerun after each new generation), then second seeds"),
-        ("code", "# !python -m gke b-batch --loop florence_s0\n"
-                 "# !python -m gke b-batch --loop florence_s0 --seeds 1 --strategies R0,R1,R4,R7,R10,R11"),
-        ("md", "## Ablations and robustness (see docs/MEMBER_B.md for the full list)"),
-        ("code", "# !python -m gke b-batch --loop florence_s0 --inits bert --strategies R0,R1,R4,R10\n"
-                 "# !python -m gke --set tas.kappa=1 b-batch --loop florence_s0 --strategies R10 --tag k1\n"
-                 "# !python -m gke b-embed --encoder siglip\n"
-                 "# !python -m gke --set train.encoder=siglip b-batch --loop florence_s0 --strategies R0,R1,R4,R7,R10,R11"),
+        ("md", "## B0 (GPU T4 x2, ~25 min, once): must end with TRACK B SMOKE TEST PASSED"),
+        ("code", "# !python -m gke smoke --only MB"),
+        ("md", "## B1 (GPU T4 x2, ~3 h): fusion captions and benchmarks. Needs no images: start any time"),
+        ("code", "# !python -m gke a-urls        # skipped if the candidates file already exists\n"
+                 "# !python -m gke b-fuse --loop llava\n"
+                 "# !python -m gke c-bench --encoder clip\n# !python -m gke c-bench --encoder siglip"),
+        ("md", "## B2 (GPU T4 x2, ~10 h, rerun until done): training. Needs the `gke-main-images` dataset attached"),
+        ("code", "# !python -m gke b-embed --encoder clip\n# !python -m gke b-embed --encoder siglip\n"
+                 "# !python -m gke b-batch --loop llava --inits bert,pretrained --strategies R0,R1,R2,R4,R5,R12,R13 --seeds 0,1,2\n"
+                 "# !python -m gke --set train.encoder=siglip b-batch --loop llava --inits bert --strategies R0,R1,R4,R13 --seeds 0,1,2\n"
+                 "# !python -m gke c-stats"),
         ("code", "!python -m gke results"),
     ],
     "C": [
-        ("md", "# Member C: concepts, evaluation, analysis\nGuide: `docs/MEMBER_C.md`. CPU steps: Accelerator None. "
-               "GPU steps: T4 x2 and attach `gke-images`."),
+        ("md", "# Track C (Usman): the images, and the preservation strategy\nGuide: `docs/MAIN_STUDY.md`. "
+               "Import this notebook twice: `gke-main-data` (Accelerator None, C1 only) and `gke-main` (GPU T4 x2, C2-C3)."),
         ("code", "!python -m gke status"),
-        ("md", "## One-time check: must end with SMOKE TEST PASSED"),
-        ("code", "# !python -m gke smoke"),
-        ("md", "## Week 1 (CPU)"),
-        ("code", "# !python -m gke c-e0\n# !python -m gke c-sim\n# !python -m gke c-concepts   # once meta.parquet exists"),
-        ("md", "## Week 2 (GPU T4 x2): before B's main grid"),
-        ("code", "# !python -m gke c-bench --encoder clip\n# !python -m gke c-rewrite\n# !python -m gke c-ocr\n"
-                 "# !python -m gke c-handcheck"),
-        ("md", "## Every week"),
-        ("code", "# !python -m gke c-capmetrics --loop florence_s0\n# !python -m gke c-stats"),
+        ("md", "## C0 (GPU T4 x2, ~25 min, once): must end with TRACK C SMOKE TEST PASSED"),
+        ("code", "# !python -m gke smoke --only MC"),
+        ("md", "## C1 (in `gke-main-data`, Accelerator None, ~2-3 h): the images. Do this FIRST: tracks A and B "
+               "need its output. Then make the Kaggle Dataset `gke-main-images` from this notebook's output and "
+               "share it with Ahsan and Annas (docs/MAIN_STUDY.md, step C1)"),
+        ("code", "# !python -m gke a-urls\n# !python -m gke a-download\n# !python -m gke a-index\n# !python -m gke c-concepts"),
+        ("md", "## C2 (in `gke-main`, GPU T4 x2, ~7 h overnight): one round of captions, plain and anchored, "
+               "and the fusion captions. Attach `gke-main-images`"),
+        ("code", "# !python -m gke b-embed --encoder clip\n# !python -m gke c-bench --encoder clip\n"
+                 "# !python -m gke a-loop\n# !python -m gke a-gen0-check\n"
+                 "# !python -m gke c-capmetrics --loop florence_main\n# !python -m gke b-fuse --loop florence_main"),
+        ("md", "## C3 (GPU T4 x2, ~8 h, rerun until done): the strategies, three seeds"),
+        ("code", "# !python -m gke b-batch --loop florence_main --inits bert "
+                 "--strategies R0,R1,R2,R3,R4,R5,R5b,R8,R10,R11,R12,R13 --seeds 0,1,2\n# !python -m gke c-stats"),
         ("code", "!python -m gke results"),
     ],
     "P": [
@@ -127,8 +131,8 @@ def cell(kind, src):
 
 
 for m, cells in CELLS.items():
-    extra = ', "easyocr"' if m == "C" else ""
-    profile = "pilot" if m == "P" else "base"
+    extra = ""
+    profile = "pilot" if m == "P" else "main"
     nb = {"nbformat": 4, "nbformat_minor": 5,
           "metadata": {"kernelspec": {"name": "python3", "display_name": "Python 3", "language": "python"},
                        "language_info": {"name": "python"},
