@@ -17,8 +17,10 @@ whatever one person produces, the others' commands find and skip instead of redo
 ## The one shared input: the images
 
 Every track except Exp 1 needs the same ~110,000 images, and they must be downloaded once (dead links change
-over time, so separate downloads would give different datasets). **Track C's first session (C1) downloads
-them**, on a CPU session, so it costs no GPU quota. Nothing goes to anyone's laptop.
+over time, so separate downloads would give different datasets). **Track C's first step (C1) downloads
+them on Google Colab** (Kaggle ends sessions that fetch thousands of web images) and pushes them to the shared
+store. Every Kaggle notebook then pulls them from the store by itself: nothing to attach or share, and nothing
+goes to anyone's laptop.
 
 So that nobody idles, the other two tracks start with work that needs no images:
 
@@ -72,15 +74,15 @@ contrast, and RQ4's encoder robustness (SigLIP).
 
 ## Track C (Usman): the images and the preservation strategy
 
-Import the notebook twice: **`gke-main-data`** (Accelerator None) for C1 and **`gke-main`** (GPU T4 x2) for
-C2-C3, exactly like the pilot's two notebooks.
+C1 runs on Google Colab with `kaggle/colab_images.ipynb` (add `HF_TOKEN` and `GITHUB_TOKEN` under the key
+icon, then Runtime -> Run all, ~1-2 h, keep the tab open). Everything else runs in one Kaggle notebook,
+**`gke-main`** (GPU T4 x2), imported from `kaggle/member_C.ipynb`.
 
 | Session | Notebook | Needs | What |
 | --- | --- | --- | --- |
 | C0 | gke-main | nothing | `smoke --only MC` |
-| C1 | gke-main-data | nothing | `a-urls`, `a-download`, `a-index`, `c-concepts` (~2-3 h CPU). **Do this first.** |
-| share | - | C1 | On the C1 version's page: Output -> New Dataset, name it `gke-main-images`. Then the dataset's Settings -> Sharing -> add `ahsandev86` and Annas as viewers. Tell the group it exists |
-| C2 | gke-main | images | Attach `gke-main-images`. Embeddings, benchmarks, then the caption round: base captions, the Generation-0 captioner, plain and anchored Generation-1 captions (`a-loop`), `a-gen0-check`, `c-capmetrics`, and the fusion captions (`b-fuse --loop florence_main`). About 7 h: overnight |
+| C1 | Colab | nothing | `a-urls`, `a-download` (pushes the images to the store), `a-index`, `c-concepts`. **Do this first**, then tell the group |
+| C2 | gke-main | images | Embeddings, benchmarks, then the caption round: base captions, the Generation-0 captioner, plain and anchored Generation-1 captions (`a-loop`), `a-gen0-check`, `c-capmetrics`, and the fusion captions (`b-fuse --loop florence_main`). About 7 h: overnight |
 | C3 | gke-main | C2 | The strategies on the BERT tower, seeds 0-2: R0, R1, R2, R3, R4, R5, R5b (random retention at five rates), R8 (anchoring), R10 (targeted + anchoring), R11 (random + anchoring), R12, R13. Then `c-stats`, which writes `analysis/matched_budget.csv`. About 8 h: rerun until done |
 
 This answers RQ3: does anchoring plus retention beat retention alone, anchoring alone, mixing and LLM fusion

@@ -23,7 +23,8 @@ data:
   image_size: 512
   shard_size: 10000                 # images per tar shard
   img2dataset: {processes: 4, threads: 64, timeout: 10, retries: 1}
-  images_dir: auto                  # auto = find shards under /kaggle/input/*/ or the work dir
+  images_dir: auto                  # auto = the work dir, an attached Kaggle Dataset, or else pulled from the store
+  push_images: false                # true (the Colab download): upload the image tars to the store afterwards
 
 concepts:
   spacy_model: en_core_web_sm

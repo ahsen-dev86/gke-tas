@@ -41,7 +41,7 @@ CELLS = {
                "from anyone. Then download `handcheck/e0_recaptions.csv` from the Output tab and fill it in (~1 h)"),
         ("code", "# !python -m gke c-e0 --rows 250000"),
         ("md", "## A2 (GPU T4 x2, ~3 h): the generational sensitivity test (stronger captioner fine-tune, 20k images). "
-               "Needs the `gke-main-images` dataset attached (Track C's first session makes it)"),
+               "Needs the images in the store (Track C's Colab download puts them there; nothing to attach)"),
         ("code", "# !python -m gke --set caption.loop_name=gen_lr --set caption.finetune.lr=2.0e-5 --set caption.n_generations=3 "
                  "--set caption.image_subset=20000 --set \"caption.keep_captioner_gens=[0,3]\" a-loop\n"
                  "# !python -m gke c-capmetrics --loop gen_lr"),
@@ -61,7 +61,7 @@ CELLS = {
         ("code", "# !python -m gke a-urls        # skipped if the candidates file already exists\n"
                  "# !python -m gke b-fuse --loop llava\n"
                  "# !python -m gke c-bench --encoder clip\n# !python -m gke c-bench --encoder siglip"),
-        ("md", "## B2 (GPU T4 x2, ~10 h, rerun until done): training. Needs the `gke-main-images` dataset attached"),
+        ("md", "## B2 (GPU T4 x2, ~10 h, rerun until done): training. Needs the images in the store (Track C's Colab download; nothing to attach)"),
         ("code", "# !python -m gke b-embed --encoder clip\n# !python -m gke b-embed --encoder siglip\n"
                  "# !python -m gke b-batch --loop llava --inits bert,pretrained --strategies R0,R1,R2,R4,R5,R12,R13 --seeds 0,1,2\n"
                  "# !python -m gke --set train.encoder=siglip b-batch --loop llava --inits bert --strategies R0,R1,R4,R13 --seeds 0,1,2\n"
@@ -70,16 +70,14 @@ CELLS = {
     ],
     "C": [
         ("md", "# Track C (Usman): the images, and the preservation strategy\nGuide: `docs/MAIN_STUDY.md`. "
-               "Import this notebook twice: `gke-main-data` (Accelerator None, C1 only) and `gke-main` (GPU T4 x2, C2-C3)."),
+               "C1 (the images) runs on Google Colab: `kaggle/colab_images.ipynb`. This notebook (GPU T4 x2) is for C0, C2, C3."),
         ("code", "!python -m gke status"),
         ("md", "## C0 (GPU T4 x2, ~25 min, once): must end with TRACK C SMOKE TEST PASSED"),
         ("code", "# !python -m gke smoke --only MC"),
-        ("md", "## C1 (in `gke-main-data`, Accelerator None, ~2-3 h): the images. Do this FIRST: tracks A and B "
-               "need its output. Then make the Kaggle Dataset `gke-main-images` from this notebook's output and "
-               "share it with Ahsan and Annas (docs/MAIN_STUDY.md, step C1)"),
-        ("code", "# !python -m gke a-urls\n# !python -m gke a-download\n# !python -m gke a-index\n# !python -m gke c-concepts"),
+        ("md", "## C1: the images, on Google Colab (`kaggle/colab_images.ipynb`, ~1-2 h). Kaggle ends sessions "
+               "that download web images, so this step is not run here. Do it FIRST: the other tracks need it"),
         ("md", "## C2 (in `gke-main`, GPU T4 x2, ~7 h overnight): one round of captions, plain and anchored, "
-               "and the fusion captions. Attach `gke-main-images`"),
+               "and the fusion captions. The images are pulled from the store (nothing to attach)"),
         ("code", "# !python -m gke b-embed --encoder clip\n# !python -m gke c-bench --encoder clip\n"
                  "# !python -m gke a-loop\n# !python -m gke a-gen0-check\n"
                  "# !python -m gke c-capmetrics --loop florence_main\n# !python -m gke b-fuse --loop florence_main"),
@@ -130,6 +128,33 @@ def cell(kind, src):
     return {"cell_type": "code", "metadata": {}, "execution_count": None, "outputs": [], "source": lines}
 
 
+COLAB_SETUP = '''# ===== Colab: the image download (Track C, step C1) =====
+# Kaggle ends CPU sessions that fetch ~10,000 web images, so the images are downloaded here and pushed to the
+# shared store (Hugging Face). Every Kaggle notebook then pulls them from the store by itself.
+# Once: the key icon in the left bar -> add HF_TOKEN and GITHUB_TOKEN, and switch on "Notebook access".
+# Runtime type: CPU is enough. Keep this tab open until the last cell prints its result (~1-2 h).
+import os, subprocess, sys
+from google.colab import userdata
+os.environ["HF_TOKEN"] = userdata.get("HF_TOKEN")
+os.environ["GKE_PROFILE"] = "main"
+os.environ["GKE_MEMBER"] = "C"
+REPO = "ahsen-dev86/gke-tas"
+CODE = "/content/gke-tas"
+subprocess.run(["rm", "-rf", CODE])
+gh = userdata.get("GITHUB_TOKEN")
+subprocess.run(["git", "clone", "-q", f"https://x-access-token:{gh}@github.com/{REPO}.git", CODE], check=True)
+subprocess.run(["git", "-C", CODE, "remote", "set-url", "origin", f"https://github.com/{REPO}.git"], check=True)
+subprocess.run([sys.executable, "-m", "pip", "install", "-q", "-r", f"{CODE}/requirements.txt"], check=True)
+subprocess.run([sys.executable, "-m", "spacy", "download", "en_core_web_sm"], check=True)
+os.chdir(CODE)
+print(subprocess.run(["git", "log", "-1", "--format=code: %h %s"], capture_output=True, text=True).stdout)'''
+
+COLAB_RUN = ("!python -m gke a-urls\n"
+             "!python -m gke --set data.push_images=true --set data.img2dataset.processes=2 a-download\n"
+             "!python -m gke a-index\n"
+             "!python -m gke c-concepts\n"
+             "!python -m gke status")
+
 for m, cells in CELLS.items():
     extra = ""
     profile = "pilot" if m == "P" else "main"
@@ -141,3 +166,13 @@ for m, cells in CELLS.items():
     out = Path(__file__).parent / ("pilot.ipynb" if m == "P" else f"member_{m}.ipynb")
     out.write_text(json.dumps(nb, indent=1))
     print("wrote", out)
+
+colab = {"nbformat": 4, "nbformat_minor": 5,
+         "metadata": {"kernelspec": {"name": "python3", "display_name": "Python 3", "language": "python"},
+                      "language_info": {"name": "python"}},
+         "cells": [cell("code", COLAB_SETUP),
+                   cell("md", "## Run (Runtime -> Run all). Ends with `data/gen0/meta.parquet yes` and "
+                              "`concepts.parquet yes` in the status table"),
+                   cell("code", COLAB_RUN)]}
+(Path(__file__).parent / "colab_images.ipynb").write_text(json.dumps(colab, indent=1))
+print("wrote colab_images.ipynb")

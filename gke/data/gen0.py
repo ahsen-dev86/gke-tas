@@ -89,9 +89,57 @@ def shards_dir(cfg) -> Path:
     for d in sorted(env.input_dir().glob("**/00000")):
         if _unpacked_shard(d):
             return d.parent
+    pulled = _pull_shards(cfg)
+    if pulled:
+        return pulled
     raise FileNotFoundError(
-        "No image shards found. Member A: run `a-download`. Members B/C: attach the team's images "
-        "Kaggle Dataset to this notebook (Add Input -> Your Datasets / Shared with you).")
+        "No image shards found: none in this session, none attached, none in the store. Run the image "
+        "download first (kaggle/colab_images.ipynb, docs/MAIN_STUDY.md step C1).")
+
+
+SHARDS = "images/shards"  # where the image tars live in the shared store (pushed by a-download on Colab)
+
+
+def _shard_cache_root() -> Path:
+    # On Kaggle: outside /kaggle/working, so ~8 GB of images are never saved into the notebook's output
+    return Path("/tmp/gke_cache") if env.on_kaggle() else env.work_dir()
+
+
+def _pull_shards(cfg):
+    """Download the image tars from the store into this session (once; other processes wait on a lock)."""
+    from gke.store import Store, _lock
+    store = Store(cfg)
+    if not store.remote:
+        return None
+    remote = [f for f in store.remote_files(SHARDS) if f.endswith(".tar")]
+    if not remote or f"{SHARDS}/_COMPLETE" not in store.remote_files(SHARDS):
+        return None
+    root = _shard_cache_root()
+    local = root / SHARDS
+    with _lock(root / ".locks" / "shards.lock"):
+        have = {p.name for p in local.glob("*.tar")} if local.exists() else set()
+        if have != {Path(f).name for f in remote}:
+            log(f"[images] downloading {len(remote)} image shards from the store into {local} (a few minutes)")
+            store.remote.download(SHARDS, root)
+    return local
+
+
+def push_shards(store):
+    """Upload the downloaded tars (one commit each, so an interrupted upload keeps what finished), then a
+    _COMPLETE marker: sessions only use the store's images once the marker is there."""
+    local = env.work_dir() / "images" / "shards"
+    tars = sorted(local.glob("*.tar"))
+    if not tars:
+        raise SystemExit(f"[a-download] no tar shards in {local} to push")
+    for i, t in enumerate(tars, 1):
+        log(f"[a-download] uploading {t.name} ({t.stat().st_size / 2 ** 20:.0f} MB, {i}/{len(tars)})")
+        store.remote.upload(t, f"{SHARDS}/{t.name}")
+    stats = sorted(local.glob("*_stats.json"))
+    store.remote.commit([(p, f"{SHARDS}/{p.name}") for p in stats], [])
+    marker = local / "_COMPLETE"
+    marker.write_text(json.dumps({"n_tars": len(tars)}))
+    store.remote.upload(marker, f"{SHARDS}/_COMPLETE")
+    log(f"[a-download] {len(tars)} shards are in the store under {SHARDS}/; every session can now use them")
 
 
 def _unpacked_shard(d: Path) -> bool:
@@ -100,6 +148,10 @@ def _unpacked_shard(d: Path) -> bool:
 
 def download(cfg, store):
     from img2dataset import download as i2d
+    if f"{SHARDS}/_COMPLETE" in store.remote_files(SHARDS):
+        log(f"[a-download] the images are already in the store ({SHARDS}/): nothing to download")
+        return
+    os.environ.setdefault("OPENCV_IO_MAX_IMAGE_PIXELS", "50000000")  # refuse absurdly large images
     cand = store.pull(CANDIDATES, required=True)
     out = env.work_dir() / "images" / "shards"
     out.mkdir(parents=True, exist_ok=True)
@@ -118,6 +170,8 @@ def download(cfg, store):
     ok = sum(s.get("successes", 0) for s in stats)
     tot = sum(s.get("count", 0) for s in stats)
     log(f"[a-download] {ok}/{tot} images downloaded ({ok / max(1, tot):.0%})")
+    if d.push_images:
+        push_shards(store)
 
 
 def build_index(cfg, store):
