@@ -1,0 +1,4 @@
+caption_set,entity_retention,rare_noun_retention,invented_entity_rate,n_with_name,mean_len,vocab,distinct2
+"gen0_captioner_check (test, 2000)",0.119304556354916,0.1693548387096774,0.4272727272727272,55.0,9.1325,3380.0,0.4345527205656317
+gen1_plain (train),0.1425000202565286,0.076001705029838,,,,,
+gen1_anchored (train),0.9865429803025514,0.6743819266837169,,,,,
