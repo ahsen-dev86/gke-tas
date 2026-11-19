@@ -1,0 +1,8 @@
+row,name,verdict,note
+6,usb,not a name,generic term
+6,dreambox,wrong,contradicts the alt-text (a Hikvision DVR)
+30,rouge,unclear,"a word on the product cap; cannot tell without the image"
+45,doggie,not a name,newspaper headline text
+89,nokia,wrong,contradicts the alt-text (a Karbonn phone)
+97,coca-cola,plausible,a drink cup in an advertisement
+98,chicago,correct,Bulls city-edition jerseys read 'Chicago'

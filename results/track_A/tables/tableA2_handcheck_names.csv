@@ -1,0 +1,5 @@
+Names in the alt-text,Kept,Total,Kept %,95% CI (Wilson)
+"Automatic measure, same 100 rows (all flagged items)",3,67,4.5%,2–12%
+Flagged items that are real names,8,47,17.0%,9–30%
+Names the detector missed,7,33,21.2%,11–38%
+All real names (flagged + missed),15,80,18.8%,12–29%

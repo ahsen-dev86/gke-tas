@@ -1,0 +1,18 @@
+{
+  "entity_retention": 0.06649000024354604,
+  "n_with_entity": 75198,
+  "rare_noun_retention": 0.027104017896920865,
+  "n_with_rare": 14964,
+  "vocab": 146253,
+  "distinct2": 0.08259162355406251,
+  "mean_len": 49.51698074237268,
+  "invented_entity_rate": 0.5282580261999905,
+  "n_with_name": 22400,
+  "invented_entity_rate_raw": 0.9240305838469808,
+  "alt_stats": {
+    "vocab": 269997,
+    "distinct2": 0.6585794741890263,
+    "mean_len": 9.798139150618644
+  },
+  "n_rows": 203348
+}

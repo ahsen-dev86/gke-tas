@@ -1,0 +1,101 @@
+row,name,detected,is_name,kept,note
+3,walberton,flagged,y,n,cultivar name (Walberton's Rosemary)
+6,acusense,flagged,y,n,product technology name
+6,dvr,flagged,n,,generic device type
+6,hikvision,missed,y,n,brand missed by the extractor; recaption calls it a DVD player
+7,full office interior designing service,flagged,n,,service description
+8,the best upholstery steam cleaner option,flagged,n,,headline phrase
+8,pursteam,flagged,y,n,brand
+9,carlson rezidor hotel group,flagged,y,n,
+9,africa,flagged,y,n,
+9,indian ocean,flagged,y,n,
+11,okamoto,flagged,y,y,read from a sign in the image
+11,automatic,flagged,n,,adjective
+4,aston martin,missed,y,n,brand missed by the extractor
+4,james bond,missed,y,n,franchise missed by the extractor
+12,powermax,missed,y,y,brand on the label
+14,outdoor,flagged,n,,common word
+16,the side yard farm,flagged,y,n,business
+17,chevrolet,flagged,y,y,
+18,sigma,missed,y,n,instrument brand
+21,new lajpat rai market,flagged,y,n,
+22,pastel layer cake,flagged,n,,dish description
+25,jil sander,missed,y,y,brand kept in full
+26,salvatore ferragamo,missed,y,n,brand
+29,finnmark,flagged,y,n,
+29,statoil,flagged,y,n,
+29,melkoya island,flagged,y,n,
+29,hammerfest,flagged,y,n,
+29,norway,flagged,y,n,
+30,laura mercier,missed,y,n,brand
+31,esp ltd,flagged,y,n,guitar brand
+32,c18,flagged,n,,model code
+32,usb,flagged,n,,generic term
+33,gavignano sabino,flagged,y,n,
+34,carhartt,missed,y,n,brand
+35,relaxocat,flagged,y,y,"kept as 'RelaxoCat'; flagged phrase 'relaxopet relaxocat' did not match, so the automatic measure counted it lost"
+36,aveley,missed,y,y,read from a sign
+37,guitar iv acrylic print,flagged,n,,artwork title
+39,hhx,flagged,y,y,"kept as 'HHX'; flagged phrase 'hhx synergy medium' did not match"
+40,yankee candle,missed,y,y,
+41,new orleans,flagged,y,n,
+42,kodiak,flagged,y,n,
+42,alaska,flagged,y,n,
+43,uber,missed,y,n,
+43,lyft,missed,y,n,
+44,vera bradley,missed,y,y,read from printed text
+45,boston terrier puppy,flagged,n,,dog breed
+45,bel air,flagged,y,n,
+45,md,flagged,y,n,
+45,usa,flagged,y,n,
+46,den haag,missed,y,n,city
+47,beyonce,missed,y,n,hashtag
+48,rolex,missed,y,n,brand
+51,tampa,flagged,y,n,
+51,florida,flagged,y,n,
+52,cowl neck floor-length chiffon bridesmaid dress with ruffle,flagged,n,,product description
+54,one piece,missed,y,n,anime franchise
+54,kitetsu,flagged,y,n,sword name
+54,sword 1 - anime,flagged,n,,fragment
+55,u.s,flagged,y,n,
+55,syria,flagged,y,n,
+55,the u.s. institute of peace,flagged,y,n,
+56,opi,flagged,y,y,"kept as 'OPI'; flagged phrase 'opi the color to watch nlz21' did not match"
+60,jlg,missed,y,n,equipment brand
+62,philips,missed,y,n,brand
+62,ipad,flagged,y,n,
+63,dci,flagged,y,n,"flagged as 'dci pressure tank'"
+63,stainless steel,flagged,n,,material
+64,mount kilimanjaro,missed,y,n,recaption says 'a large flat-topped mountain'
+65,epson,missed,y,n,brand
+65,mainboard,flagged,n,,component
+68,tivoli,missed,y,n,amusement park
+72,carter's,missed,y,n,brand
+72,shoes - brown grey,flagged,n,,fragment
+73,kiev,flagged,y,n,
+73,ukraine,flagged,y,n,
+75,natural resources internal resources,flagged,n,,fragment
+75,nc state,missed,y,n,university
+76,obituary - visitation & funeral information,flagged,n,,page heading
+78,cenote xoch,missed,y,n,place
+79,pony,missed,y,n,tool brand
+80,la sagrada familia,missed,y,n,landmark
+80,barcelona,flagged,y,n,
+80,catalonia,flagged,y,n,
+80,spain,flagged,y,n,
+81,woodford shale,flagged,y,y,read from a text overlay
+82,bayon,flagged,y,n,"flagged as 'stock photo of faces of bayon'"
+82,angkor,missed,y,n,
+82,cambodia,flagged,y,n,
+83,tommy bahama,missed,y,n,brand
+84,befen,missed,y,n,brand; recaption reads 'BERIN'
+84,wristlet coin purse,flagged,n,,product type
+85,de cecco,missed,y,y,brand on the box
+85,500gr,flagged,n,,quantity
+86,northern cardinals in snowstorm,flagged,n,,species and scene
+88,euphonia,missed,y,y,kept as 'Euphonial' (misspelt)
+89,karbonn,flagged,y,n,
+95,jordan valley,flagged,y,n,"flagged as 'jordan valley 3b saddle'"
+97,subway,flagged,y,y,"kept; flagged phrase 'subway coupon deals' did not match"
+98,nike,flagged,y,y,
+98,bulls,flagged,y,n,"flagged as 'lauri markkanen bulls'"
