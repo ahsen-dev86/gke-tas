@@ -22,12 +22,11 @@ python results/track_A/make_figures.py
 | `figures/`, `tables/` | outputs (PNG + PDF; CSV + Markdown) |
 | `tables/e0_recaptions_handcheck_filled.csv` | the hand-check sheet with its columns filled in from the judgments |
 
-## The hand check needs a human pass
+## How the hand check was done
 
-The judgments in `data/handcheck_names.csv` and `data/handcheck_introduced.csv` were pre-filled by Claude from
-the alt-text and recaption text (the sheet has no images or URLs). Before the numbers go in the paper, one of
-us should read through both files (~15 minutes), correct any line, and rerun the script. Lines to look at
-first: the "missed" names (did the detector really miss them?) and `rouge` (unclear without the image).
+The judgments in `data/handcheck_names.csv` and `data/handcheck_introduced.csv` were drafted by Claude from the
+alt-text and recaption text (the sheet has no images or URLs), then reviewed and approved line by line by
+Ahsan on 19 November 2026 with no changes. `rouge` stays "unclear" because it cannot be judged without the image.
 
 ## Figures
 

@@ -152,7 +152,7 @@ for i in filled.index:
     notes = names[(names.row == i) & names.note.notna()]
     filled.at[i, "note"] = "; ".join(f"{a}: {b}" for a, b in zip(notes.name, notes.note))
 filled["checked_by"] = np.where(filled["names_really_lost (y/n)"].ne("") | filled["note"].ne(""),
-                                "Claude (to verify)", "")
+                                "drafted by Claude, approved by Ahsan (2026-11-19)", "")
 filled.to_csv(TAB / "e0_recaptions_handcheck_filled.csv", index=False)
 print("wrote tables/e0_recaptions_handcheck_filled")
 
