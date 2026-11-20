@@ -1,0 +1,7 @@
+arm,captioner,trained on,loss at step 1,"loss, last 10 logs"
+Gentle fine-tune (lr 2e-6),0,alt-text mix,1.863,1.8641999999999999
+Gentle fine-tune (lr 2e-6),1,its own previous captions,0.252,0.22949999999999998
+Gentle fine-tune (lr 2e-6),2,its own previous captions,0.186,0.22080000000000002
+Strong fine-tune (lr 2e-5),0,alt-text mix,1.831,1.7786000000000002
+Strong fine-tune (lr 2e-5),1,its own previous captions,0.251,0.21590000000000004
+Strong fine-tune (lr 2e-5),2,its own previous captions,0.11,0.18519999999999998

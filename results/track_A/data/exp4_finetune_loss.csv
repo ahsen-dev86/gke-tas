@@ -1,0 +1,193 @@
+loop,captioner_gen,trained_on,step,loss
+gen_base,0,alt-text mix (30% alt) + base captions,1,1.863
+gen_base,0,alt-text mix (30% alt) + base captions,1,1.794
+gen_base,0,alt-text mix (30% alt) + base captions,20,2.124
+gen_base,0,alt-text mix (30% alt) + base captions,20,2.078
+gen_base,0,alt-text mix (30% alt) + base captions,40,1.839
+gen_base,0,alt-text mix (30% alt) + base captions,40,2.64
+gen_base,0,alt-text mix (30% alt) + base captions,60,2.941
+gen_base,0,alt-text mix (30% alt) + base captions,60,0.893
+gen_base,0,alt-text mix (30% alt) + base captions,80,1.402
+gen_base,0,alt-text mix (30% alt) + base captions,80,1.079
+gen_base,0,alt-text mix (30% alt) + base captions,100,2.564
+gen_base,0,alt-text mix (30% alt) + base captions,100,2.567
+gen_base,0,alt-text mix (30% alt) + base captions,120,1.544
+gen_base,0,alt-text mix (30% alt) + base captions,120,1.106
+gen_base,0,alt-text mix (30% alt) + base captions,140,1.821
+gen_base,0,alt-text mix (30% alt) + base captions,140,1.36
+gen_base,0,alt-text mix (30% alt) + base captions,160,1.761
+gen_base,0,alt-text mix (30% alt) + base captions,160,2.812
+gen_base,0,alt-text mix (30% alt) + base captions,180,1.332
+gen_base,0,alt-text mix (30% alt) + base captions,180,2.318
+gen_base,0,alt-text mix (30% alt) + base captions,200,1.899
+gen_base,0,alt-text mix (30% alt) + base captions,200,1.249
+gen_base,0,alt-text mix (30% alt) + base captions,220,2.365
+gen_base,0,alt-text mix (30% alt) + base captions,220,1.722
+gen_base,0,alt-text mix (30% alt) + base captions,240,1.726
+gen_base,0,alt-text mix (30% alt) + base captions,240,1.486
+gen_base,0,alt-text mix (30% alt) + base captions,260,1.685
+gen_base,0,alt-text mix (30% alt) + base captions,260,1.546
+gen_base,0,alt-text mix (30% alt) + base captions,280,1.871
+gen_base,0,alt-text mix (30% alt) + base captions,280,1.938
+gen_base,0,alt-text mix (30% alt) + base captions,300,2.116
+gen_base,0,alt-text mix (30% alt) + base captions,300,2.187
+gen_base,1,its own Generation-1 captions,1,0.252
+gen_base,1,its own Generation-1 captions,1,0.321
+gen_base,1,its own Generation-1 captions,20,0.238
+gen_base,1,its own Generation-1 captions,20,0.306
+gen_base,1,its own Generation-1 captions,40,0.199
+gen_base,1,its own Generation-1 captions,40,0.291
+gen_base,1,its own Generation-1 captions,60,0.201
+gen_base,1,its own Generation-1 captions,60,0.455
+gen_base,1,its own Generation-1 captions,80,0.186
+gen_base,1,its own Generation-1 captions,80,0.161
+gen_base,1,its own Generation-1 captions,100,0.18
+gen_base,1,its own Generation-1 captions,100,0.289
+gen_base,1,its own Generation-1 captions,120,0.33
+gen_base,1,its own Generation-1 captions,120,0.21
+gen_base,1,its own Generation-1 captions,140,0.239
+gen_base,1,its own Generation-1 captions,140,0.312
+gen_base,1,its own Generation-1 captions,160,0.296
+gen_base,1,its own Generation-1 captions,160,0.317
+gen_base,1,its own Generation-1 captions,180,0.284
+gen_base,1,its own Generation-1 captions,180,0.16
+gen_base,1,its own Generation-1 captions,200,0.267
+gen_base,1,its own Generation-1 captions,200,0.234
+gen_base,1,its own Generation-1 captions,220,0.236
+gen_base,1,its own Generation-1 captions,220,0.356
+gen_base,1,its own Generation-1 captions,240,0.168
+gen_base,1,its own Generation-1 captions,240,0.241
+gen_base,1,its own Generation-1 captions,260,0.25
+gen_base,1,its own Generation-1 captions,260,0.242
+gen_base,1,its own Generation-1 captions,280,0.25
+gen_base,1,its own Generation-1 captions,280,0.196
+gen_base,1,its own Generation-1 captions,300,0.2
+gen_base,1,its own Generation-1 captions,300,0.156
+gen_base,2,its own Generation-2 captions,1,0.186
+gen_base,2,its own Generation-2 captions,1,0.258
+gen_base,2,its own Generation-2 captions,20,0.239
+gen_base,2,its own Generation-2 captions,20,0.16
+gen_base,2,its own Generation-2 captions,40,0.177
+gen_base,2,its own Generation-2 captions,40,0.203
+gen_base,2,its own Generation-2 captions,60,0.258
+gen_base,2,its own Generation-2 captions,60,0.198
+gen_base,2,its own Generation-2 captions,80,0.3
+gen_base,2,its own Generation-2 captions,80,0.159
+gen_base,2,its own Generation-2 captions,100,0.234
+gen_base,2,its own Generation-2 captions,100,0.241
+gen_base,2,its own Generation-2 captions,120,0.134
+gen_base,2,its own Generation-2 captions,120,0.178
+gen_base,2,its own Generation-2 captions,140,0.175
+gen_base,2,its own Generation-2 captions,140,0.208
+gen_base,2,its own Generation-2 captions,160,0.303
+gen_base,2,its own Generation-2 captions,160,0.197
+gen_base,2,its own Generation-2 captions,180,0.273
+gen_base,2,its own Generation-2 captions,180,0.259
+gen_base,2,its own Generation-2 captions,200,0.246
+gen_base,2,its own Generation-2 captions,200,0.225
+gen_base,2,its own Generation-2 captions,220,0.199
+gen_base,2,its own Generation-2 captions,220,0.182
+gen_base,2,its own Generation-2 captions,240,0.228
+gen_base,2,its own Generation-2 captions,240,0.196
+gen_base,2,its own Generation-2 captions,260,0.215
+gen_base,2,its own Generation-2 captions,260,0.193
+gen_base,2,its own Generation-2 captions,280,0.15
+gen_base,2,its own Generation-2 captions,280,0.223
+gen_base,2,its own Generation-2 captions,300,0.229
+gen_base,2,its own Generation-2 captions,300,0.393
+gen_lr,0,alt-text mix (30% alt) + base captions,1,1.831
+gen_lr,0,alt-text mix (30% alt) + base captions,1,1.766
+gen_lr,0,alt-text mix (30% alt) + base captions,20,2.097
+gen_lr,0,alt-text mix (30% alt) + base captions,20,1.944
+gen_lr,0,alt-text mix (30% alt) + base captions,40,1.678
+gen_lr,0,alt-text mix (30% alt) + base captions,40,2.523
+gen_lr,0,alt-text mix (30% alt) + base captions,60,2.727
+gen_lr,0,alt-text mix (30% alt) + base captions,60,0.827
+gen_lr,0,alt-text mix (30% alt) + base captions,80,1.379
+gen_lr,0,alt-text mix (30% alt) + base captions,80,1.024
+gen_lr,0,alt-text mix (30% alt) + base captions,100,2.45
+gen_lr,0,alt-text mix (30% alt) + base captions,100,2.438
+gen_lr,0,alt-text mix (30% alt) + base captions,120,1.495
+gen_lr,0,alt-text mix (30% alt) + base captions,120,1.171
+gen_lr,0,alt-text mix (30% alt) + base captions,140,1.624
+gen_lr,0,alt-text mix (30% alt) + base captions,140,1.338
+gen_lr,0,alt-text mix (30% alt) + base captions,160,1.671
+gen_lr,0,alt-text mix (30% alt) + base captions,160,2.703
+gen_lr,0,alt-text mix (30% alt) + base captions,180,1.302
+gen_lr,0,alt-text mix (30% alt) + base captions,180,2.101
+gen_lr,0,alt-text mix (30% alt) + base captions,200,1.795
+gen_lr,0,alt-text mix (30% alt) + base captions,200,1.18
+gen_lr,0,alt-text mix (30% alt) + base captions,220,2.127
+gen_lr,0,alt-text mix (30% alt) + base captions,220,1.691
+gen_lr,0,alt-text mix (30% alt) + base captions,240,1.647
+gen_lr,0,alt-text mix (30% alt) + base captions,240,1.446
+gen_lr,0,alt-text mix (30% alt) + base captions,260,1.664
+gen_lr,0,alt-text mix (30% alt) + base captions,260,1.546
+gen_lr,0,alt-text mix (30% alt) + base captions,280,1.873
+gen_lr,0,alt-text mix (30% alt) + base captions,280,1.741
+gen_lr,0,alt-text mix (30% alt) + base captions,300,1.955
+gen_lr,0,alt-text mix (30% alt) + base captions,300,2.096
+gen_lr,1,its own Generation-1 captions,1,0.251
+gen_lr,1,its own Generation-1 captions,1,0.22
+gen_lr,1,its own Generation-1 captions,20,0.213
+gen_lr,1,its own Generation-1 captions,20,0.204
+gen_lr,1,its own Generation-1 captions,40,0.179
+gen_lr,1,its own Generation-1 captions,40,0.18
+gen_lr,1,its own Generation-1 captions,60,0.217
+gen_lr,1,its own Generation-1 captions,60,0.21
+gen_lr,1,its own Generation-1 captions,80,0.16
+gen_lr,1,its own Generation-1 captions,80,0.163
+gen_lr,1,its own Generation-1 captions,100,0.236
+gen_lr,1,its own Generation-1 captions,100,0.271
+gen_lr,1,its own Generation-1 captions,120,0.277
+gen_lr,1,its own Generation-1 captions,120,0.222
+gen_lr,1,its own Generation-1 captions,140,0.181
+gen_lr,1,its own Generation-1 captions,140,0.25
+gen_lr,1,its own Generation-1 captions,160,0.192
+gen_lr,1,its own Generation-1 captions,160,0.35
+gen_lr,1,its own Generation-1 captions,180,0.258
+gen_lr,1,its own Generation-1 captions,180,0.155
+gen_lr,1,its own Generation-1 captions,200,0.207
+gen_lr,1,its own Generation-1 captions,200,0.209
+gen_lr,1,its own Generation-1 captions,220,0.232
+gen_lr,1,its own Generation-1 captions,220,0.287
+gen_lr,1,its own Generation-1 captions,240,0.169
+gen_lr,1,its own Generation-1 captions,240,0.195
+gen_lr,1,its own Generation-1 captions,260,0.228
+gen_lr,1,its own Generation-1 captions,260,0.265
+gen_lr,1,its own Generation-1 captions,280,0.255
+gen_lr,1,its own Generation-1 captions,280,0.166
+gen_lr,1,its own Generation-1 captions,300,0.195
+gen_lr,1,its own Generation-1 captions,300,0.167
+gen_lr,2,its own Generation-2 captions,1,0.11
+gen_lr,2,its own Generation-2 captions,1,0.124
+gen_lr,2,its own Generation-2 captions,20,0.109
+gen_lr,2,its own Generation-2 captions,20,0.188
+gen_lr,2,its own Generation-2 captions,40,0.189
+gen_lr,2,its own Generation-2 captions,40,0.152
+gen_lr,2,its own Generation-2 captions,60,0.29
+gen_lr,2,its own Generation-2 captions,60,0.179
+gen_lr,2,its own Generation-2 captions,80,0.23
+gen_lr,2,its own Generation-2 captions,80,0.132
+gen_lr,2,its own Generation-2 captions,100,0.172
+gen_lr,2,its own Generation-2 captions,100,0.119
+gen_lr,2,its own Generation-2 captions,120,0.151
+gen_lr,2,its own Generation-2 captions,120,0.142
+gen_lr,2,its own Generation-2 captions,140,0.197
+gen_lr,2,its own Generation-2 captions,140,0.184
+gen_lr,2,its own Generation-2 captions,160,0.247
+gen_lr,2,its own Generation-2 captions,160,0.151
+gen_lr,2,its own Generation-2 captions,180,0.281
+gen_lr,2,its own Generation-2 captions,180,0.185
+gen_lr,2,its own Generation-2 captions,200,0.205
+gen_lr,2,its own Generation-2 captions,200,0.134
+gen_lr,2,its own Generation-2 captions,220,0.213
+gen_lr,2,its own Generation-2 captions,220,0.162
+gen_lr,2,its own Generation-2 captions,240,0.208
+gen_lr,2,its own Generation-2 captions,240,0.166
+gen_lr,2,its own Generation-2 captions,260,0.244
+gen_lr,2,its own Generation-2 captions,260,0.179
+gen_lr,2,its own Generation-2 captions,280,0.096
+gen_lr,2,its own Generation-2 captions,280,0.152
+gen_lr,2,its own Generation-2 captions,300,0.137
+gen_lr,2,its own Generation-2 captions,300,0.295

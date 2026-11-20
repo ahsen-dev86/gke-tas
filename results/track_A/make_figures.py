@@ -203,6 +203,74 @@ fig.subplots_adjust(wspace=0.45)
 fig.suptitle("Recaptions are 5× longer, with a far smaller share of distinct word pairs", fontsize=8.5, y=1.12)
 save(fig, "figA3_caption_style")
 
+# ================================================================ Experiment 4: the generational test
+gens = pd.read_csv(DATA / "exp4_capmetrics.csv")
+loss = pd.read_csv(DATA / "exp4_finetune_loss.csv")
+ARM = {"gen_lr": ("Strong fine-tune (lr 2e-5)", "#d95f02"), "gen_base": ("Gentle fine-tune (lr 2e-6)", "#1b9e77")}
+MODE = {"plain": ("-", "o", "plain"), "anchored": ("--", "s", "anchored")}
+
+t4 = gens.copy()
+t4["arm"] = t4["loop"].map(lambda l: ARM[l][0])
+t4["names kept %"] = (100 * t4.entity_retention).round(1)
+t4["rare nouns kept %"] = (100 * t4.rare_noun_retention).round(1)
+t4["mean length"] = t4.mean_len.round(2)
+t4["distinct-2"] = t4.distinct2.round(3)
+t4 = t4[["arm", "gen", "mode", "names kept %", "rare nouns kept %", "vocab", "mean length", "distinct-2"]]
+t4.to_csv(TAB / "tableA4_generations.csv", index=False)
+write(TAB / "tableA4_generations.md", md(t4, floatfmt=".2f") + "\n\n20,000 training images, 3 generations: each "
+      "generation's captioner is fine-tuned on the previous generation's own captions, then recaptions the images. "
+      "Plain captions: all 20,000 images; anchored: the 4,138 images with names to anchor. Retention is measured on "
+      "the 3,539 images whose alt-text has a name (769 with a rare noun).\n")
+print("wrote tables/tableA4_generations")
+
+fl = loss.groupby(["loop", "captioner_gen"]).loss.agg(first="first",
+                                                       last10=lambda v: v.iloc[-10:].mean()).reset_index()
+fl["arm"] = fl["loop"].map(lambda l: ARM[l][0])
+fl["trained on"] = np.where(fl.captioner_gen == 0, "alt-text mix", "its own previous captions")
+fl = fl[["arm", "captioner_gen", "trained on", "first", "last10"]].rename(
+    columns={"captioner_gen": "captioner", "first": "loss at step 1", "last10": "loss, last 10 logs"})
+fl.to_csv(TAB / "tableA5_finetune_loss.csv", index=False)
+write(TAB / "tableA5_finetune_loss.md", md(fl) + "\n\nCaptioning loss during each generation's fine-tune "
+      "(312 steps). On its own previous captions the loss starts near 0.2, against ~1.8 on alt-text: the model "
+      "already reproduces its own output, so the fine-tune changes little and later generations copy the first.\n")
+print("wrote tables/tableA5_finetune_loss")
+
+# figure A4: retention across generations
+fig, axes = plt.subplots(1, 2, figsize=(7.0, 2.5))
+for ax, col, title in zip(axes, ["entity_retention", "rare_noun_retention"], ["Names kept", "Rare nouns kept"]):
+    for loop, (lab_arm, c) in ARM.items():
+        for mode, (ls, mk, lab_mode) in MODE.items():
+            d = gens[(gens["loop"] == loop) & (gens["mode"] == mode)].sort_values("gen")
+            ax.plot(d.gen, 100 * d[col], ls=ls, marker=mk, color=c, ms=3.5, lw=1.2, label=f"{lab_arm}, {lab_mode}")
+    ax.set_xticks([1, 2, 3], ["Gen 1", "Gen 2", "Gen 3"])
+    ax.set_ylabel("% of the alt-text's concepts in the caption")
+    ax.set_ylim(0, 105)
+    ax.set_title(title)
+h, l = axes[0].get_legend_handles_labels()
+fig.legend(h, l, frameon=False, fontsize=6.5, ncol=4, loc="upper center", bbox_to_anchor=(0.5, 0.0))
+fig.subplots_adjust(wspace=0.35)
+fig.suptitle("Retention does not fall across generations, even with a 10× stronger fine-tune", fontsize=8.5, y=1.02)
+save(fig, "figA4_generations_retention")
+
+# figure A5: caption vocabulary and length across generations
+fig, axes = plt.subplots(1, 2, figsize=(7.0, 2.5))
+for ax, col, title, rel in zip(axes, ["vocab", "mean_len"], ["Vocabulary (relative to Gen 1)", "Mean length (words)"],
+                               [True, False]):
+    for loop, (lab_arm, c) in ARM.items():
+        for mode, (ls, mk, lab_mode) in MODE.items():
+            d = gens[(gens["loop"] == loop) & (gens["mode"] == mode)].sort_values("gen")
+            y = 100 * d[col] / d[col].iloc[0] if rel else d[col]
+            ax.plot(d.gen, y, ls=ls, marker=mk, color=c, ms=3.5, lw=1.2, label=f"{lab_arm}, {lab_mode}")
+    ax.set_xticks([1, 2, 3], ["Gen 1", "Gen 2", "Gen 3"])
+    ax.set_title(title)
+    ax.set_ylabel("% of Gen 1" if rel else "words")
+h, l = axes[0].get_legend_handles_labels()
+fig.legend(h, l, frameon=False, fontsize=6.5, ncol=4, loc="upper center", bbox_to_anchor=(0.5, 0.0))
+fig.subplots_adjust(wspace=0.3)
+fig.suptitle("Plain captions stay stable; anchored captions get shorter and use fewer words each generation",
+             fontsize=8.5, y=1.02)
+save(fig, "figA5_generations_vocab_length")
+
 print(f"\nHand check: real names kept {k}/{n} = {100 * k / n:.1f}% (CI {100 * lo:.0f}-{100 * hi:.0f}%); "
       f"automatic on the same rows {ak}/{an} = {100 * ak / an:.1f}%; flagged items that are not names "
       f"{n_flag_junk}/{len(flag)}")

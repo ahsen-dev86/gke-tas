@@ -1,0 +1,13 @@
+arm,gen,mode,names kept %,rare nouns kept %,vocab,mean length,distinct-2
+Strong fine-tune (lr 2e-5),1,plain,14.1,8.3,13547,9.17,0.253
+Strong fine-tune (lr 2e-5),1,anchored,98.8,68.2,10803,8.03,0.714
+Strong fine-tune (lr 2e-5),2,plain,13.9,8.5,13288,9.15,0.248
+Strong fine-tune (lr 2e-5),2,anchored,98.8,68.8,9806,7.31,0.683
+Strong fine-tune (lr 2e-5),3,plain,13.9,8.5,13282,9.13,0.249
+Strong fine-tune (lr 2e-5),3,anchored,98.8,68.1,9262,7.02,0.666
+Gentle fine-tune (lr 2e-6),1,plain,14.2,8.0,14335,9.05,0.262
+Gentle fine-tune (lr 2e-6),1,anchored,98.8,64.8,11144,7.82,0.738
+Gentle fine-tune (lr 2e-6),2,plain,13.9,7.3,13854,9.03,0.254
+Gentle fine-tune (lr 2e-6),2,anchored,98.8,65.4,10230,6.89,0.74
+Gentle fine-tune (lr 2e-6),3,plain,13.7,7.3,13764,8.99,0.253
+Gentle fine-tune (lr 2e-6),3,anchored,98.8,65.1,9861,6.64,0.731
