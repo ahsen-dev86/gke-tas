@@ -4,6 +4,11 @@ Florence-2 recaptioning (one round) of 100,000 Recap-DataComp training images; a
 BERT text tower trained on each caption set; 12 strategies × 3 seeds = 36 runs; evaluated on 10,000 held-out
 images. Runs: C2 (captions, 6.4 h) and C3 (training, 5.3 h) on Kaggle 2× T4, code commit `e19ed06`.
 
+> **Read with [`../style_check/`](../style_check/README.md).** Every retrieval number here queries the test images
+> with their alt-text, which favours the alt-text model by style as well as knowledge. The style check shows most of
+> the R0 → R1 gap is style; the knowledge loss, measured with style-free name-only queries, is concentrated on
+> names. Comparisons between strategies on the same captions (e.g. LLM fusion vs random retention) still hold.
+
 Regenerate everything (a few seconds, CPU):
 
 ```

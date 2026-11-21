@@ -3,6 +3,12 @@
 What happens to a model trained on **LLaMA-3 recaptions** (the captions shipped with Recap-DataComp-1B) instead of the
 original alt-text, and how much does keeping a little original text win back?
 
+> **Read with [`../style_check/`](../style_check/README.md)** (added after this track). All retrieval numbers here
+> query the test images with their alt-text, which favours the alt-text model by style as well as knowledge: with
+> LLaMA-style queries the LLaMA-only model scores 0.82 R@5 against the alt-text model's 0.48. The "no selective loss"
+> finding below is a property of alt-text queries; with style-free name-only queries the loss is larger for names
+> (−0.075 AUC) than for common nouns (−0.045). Comparisons between strategies on the same captions still hold.
+
 100,000 training pairs, 10,000 held-out images, three seeds (0-2), 650 training steps. Three setups:
 
 | Setup | Image tower (frozen) | Text tower (trained) | Strategies run |
