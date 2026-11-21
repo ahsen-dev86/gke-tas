@@ -83,7 +83,8 @@ train:
   lr_scratch: 3.0e-4                # bert / scratch
   warmup: 100
   weight_decay: 0.1
-  ckpt_every_min: 15
+  ckpt_every_min: 120               # runs take 10-25 min: no mid-run uploads (each was 1.3 GB that HF kept in the
+                                    # repo history after deletion); a session that runs out of time still saves one
   keep_ckpt: false
   generations: [1, 3, 5]
   r1_generations: [1, 2, 3, 4, 5]
