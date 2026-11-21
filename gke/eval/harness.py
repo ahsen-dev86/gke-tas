@@ -31,6 +31,59 @@ def _hits_against_nonrel(scores, rel_mask, ks):
     return {k: (higher < k).astype(np.float32) for k in ks}
 
 
+def concept_auc(scores, rel_mask):
+    """Each relevant item's share of non-relevant items scored below it, averaged (ROC AUC). Unlike R@k against
+    10,000 images it degrades gracefully when the labels miss relevant images (an alt-text that never mentions a
+    chair still shows one), so it is the label-tolerant measure for name-only queries."""
+    nonrel = np.sort(scores[~rel_mask])
+    if not len(nonrel) or not rel_mask.any():
+        return float("nan")
+    return float((np.searchsorted(nonrel, scores[rel_mask], side="left") / len(nonrel)).mean())
+
+
+def style_query_sets(cfg, store, t):
+    """Style check (docs/STYLE_CHECK.md): query each test image with an AI caption of that same image, so the
+    query's style matches a model trained on AI captions instead of one trained on alt-text.
+      llava     the dataset's LLaMA-3 recaption of the test image (every test image)
+      florence  our Generation-0 Florence-2 caption of the test image (the 2,000 images of a-gen0-check)
+    Missing queries are None: those images are left out of that query set's metrics."""
+    out = {}
+    if "llava" in cfg.eval.query_sets and "llava" in t:
+        out["llava"] = [q if isinstance(q, str) and q.strip() else None for q in t["llava"]]
+    if "florence" in cfg.eval.query_sets:
+        p = store.pull(f"captions/{cfg.caption.loop_name}/gen0/check.parquet")
+        if p:
+            q = pd.read_parquet(p).set_index("key")["caption"]
+            out["florence"] = [q.get(k) for k in t["key"]]
+    return out
+
+
+def per_image_retrieval(tower, queries, V, slices, ks, dev):
+    """Query i should retrieve test image i. R@k = own image within the top k of all test images; AUC = share of
+    the other test images scored below the own image. Rows whose query is None are skipped."""
+    idx = np.array([i for i, q in enumerate(queries) if q is not None])
+    have = np.zeros(len(queries), bool)
+    have[idx] = True
+    hits = {k: np.zeros(len(queries), np.float32) for k in ks}
+    auc = np.zeros(len(queries), np.float32)
+    n_img = V.shape[0]
+    T = tower.encode([queries[i] for i in idx], dev) if len(idx) else None
+    for a in range(0, len(idx), 1024):
+        rows = idx[a:a + 1024]
+        s = (T[a:a + 1024] @ V.T).cpu().numpy()
+        own = s[np.arange(len(rows)), rows]
+        higher = (s > own[:, None]).sum(1)
+        for k in ks:
+            hits[k][rows] = higher < k
+        auc[rows] = 1 - higher / max(1, n_img - 1)
+    out = {}
+    for sl, m in slices.items():
+        m = m & have
+        out[sl] = ({f"R@{k}": float(hits[k][m].mean()) if m.any() else None for k in ks}
+                   | {"AUC": float(auc[m].mean()) if m.any() else None, "n": int(m.sum())})
+    return out
+
+
 def test_table(cfg, store):
     meta = load_meta(store, "test")
     con = C.load(store, "concepts")
@@ -62,23 +115,15 @@ def evaluate(cfg, store, tower, encoder, dev):
     if "has_text" in t:
         slices["text"] = t["has_text"].to_numpy()
 
-    # per-image queries: alt and aistyle
+    # per-image queries: alt and aistyle, plus the style check's caption-style queries (see style_query_sets)
     qsets = {"alt": t["alt"].tolist()}
     ai = store.pull("eval/queries/aistyle_test.parquet")
     if ai and "aistyle" in cfg.eval.query_sets:
         q = pd.read_parquet(ai).set_index("key")["query"]
         qsets["aistyle"] = [q.get(k, a) for k, a in zip(t["key"], t["alt"])]
+    qsets.update(style_query_sets(cfg, store, t))
     for name, queries in qsets.items():
-        T = tower.encode(queries, dev)
-        hits = {k: np.zeros(len(t), np.float32) for k in ks}
-        for i in range(0, len(t), 1024):
-            s = (T[i:i + 1024] @ V.T).cpu().numpy()
-            own = s[np.arange(len(s)), np.arange(i, i + len(s))]
-            higher = (s > own[:, None]).sum(1)
-            for k in ks:
-                hits[k][i:i + len(s)] = higher < k
-        metrics[name] = {sl: {f"R@{k}": float(hits[k][m].mean()) if m.any() else None for k in ks}
-                         | {"n": int(m.sum())} for sl, m in slices.items()}
+        metrics[name] = per_image_retrieval(tower, queries, V, slices, ks, dev)
 
     # per-concept template queries
     if "template" in cfg.eval.query_sets:
@@ -101,24 +146,41 @@ def evaluate(cfg, store, tower, encoder, dev):
         cons = [c for c, ix in members.items() if len(set(ix)) >= mn]
         T = tower.encode([TEMPLATE.format(surface[c]) for c in cons], dev)
         S = (T @ V.T).cpu().numpy() if len(cons) else np.zeros((0, len(t)))
+        rare_set = set(vocab.loc[vocab["rare"], "concept"])
         for j, c in enumerate(cons):
             mask = np.zeros(len(t), bool)
             mask[list(set(members[c]))] = True
             h = _hits_against_nonrel(S[j], mask, ks)
-            per_concept.append({"concept": c, "kind": "ent" if c[0] == "e" else "noun", "f0": f0.get(c, 0),
-                                "n_test": int(mask.sum()), **{f"hit@{k}": float(h[k].mean()) for k in ks}})
+            kind = "ent" if c[0] == "e" else ("rare" if c in rare_set else "noun")
+            per_concept.append({"concept": c, "kind": "ent" if c[0] == "e" else "noun", "group": kind,
+                                "f0": f0.get(c, 0), "n_test": int(mask.sum()), "auc": concept_auc(S[j], mask),
+                                **{f"hit@{k}": float(h[k].mean()) for k in ks}})
     pc = pd.DataFrame(per_concept)
     if len(pc):
         pc["bin"] = np.floor(np.log2(pc["f0"].clip(lower=1))).astype(int)
+        grp = lambda g: float(pc.loc[pc.group == g, "auc"].mean()) if (pc.group == g).any() else None
         metrics["template"] = {
-            "all": {f"R@{k}": float(pc[f"hit@{k}"].mean()) for k in ks} | {"n_concepts": int(len(pc))},
+            "all": {f"R@{k}": float(pc[f"hit@{k}"].mean()) for k in ks} | {"n_concepts": int(len(pc)),
+                                                                             "AUC": float(pc["auc"].mean())},
             "entity": {f"R@{k}": float(pc.loc[pc.kind == "ent", f"hit@{k}"].mean()) if (pc.kind == "ent").any() else None
-                       for k in ks},
+                       for k in ks} | {"AUC": grp("ent"), "n": int((pc.group == "ent").sum())},
+            "rare_noun": {"AUC": grp("rare"), "n": int((pc.group == "rare").sum())},
+            "common_noun": {"AUC": grp("noun"), "n": int((pc.group == "noun").sum())},
             "by_bin": {int(b): float(g[f"hit@{ks[-1]}"].mean()) for b, g in pc.groupby("bin")},
+            "auc_by_bin": {int(b): float(g["auc"].mean()) for b, g in pc.groupby("bin")},
         }
     metrics["zeroshot"] = zero_shot(cfg, store, tower, encoder, dev)
     log(f"[eval] alt R@5 all={metrics['alt']['all'].get('R@5')} entity={metrics['alt']['entity'].get('R@5')} "
         f"| template concepts={len(pc)}")
+    for name in [q for q in ("llava", "florence") if q in metrics]:
+        m = metrics[name]
+        log(f"[eval] {name}-style queries (n={m['all']['n']}): R@5 all={m['all'].get('R@5')} "
+            f"entity={m['entity'].get('R@5')} common={m['common'].get('R@5')}")
+    if "template" in metrics and "AUC" in metrics["template"]["all"]:
+        tm = metrics["template"]
+        log(f"[eval] name-only queries AUC: all={tm['all']['AUC']:.4f} names={tm['entity']['AUC']} "
+            f"(n={tm['entity']['n']}) rare nouns={tm['rare_noun']['AUC']} (n={tm['rare_noun']['n']}) "
+            f"common nouns={tm['common_noun']['AUC']} (n={tm['common_noun']['n']})")
     return metrics, pc
 
 

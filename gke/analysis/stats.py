@@ -17,7 +17,12 @@ from gke.resume import write_json
 
 def _train_df(store):
     df = ledger.collect(store)
-    return df[df["kind"] == "train"].copy() if len(df) else df
+    if not len(df):
+        return df
+    df = df[df["kind"] == "train"]
+    if "x.tag" in df:  # tagged runs (style check, crash tests) are side analyses, never part of the main statistics
+        df = df[df["x.tag"].fillna("").astype(str).isin(["", "nan"])]
+    return df.copy()
 
 
 def _per_concept(store, rid):
