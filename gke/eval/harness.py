@@ -58,6 +58,20 @@ def style_query_sets(cfg, store, t):
     return out
 
 
+NEAR_DUPS = "analysis/revision/near_dups.parquet"
+
+
+def near_dup_keep(cfg, store, keys):
+    """Bool mask over test keys: True = no training image within cosine eval.dedup_threshold (CLIP image
+    embeddings). None when the near-duplicate table has not been built yet (gke r-revision --step dedup)."""
+    p = store.pull(NEAR_DUPS)
+    if not p:
+        return None
+    d = pd.read_parquet(p).set_index("key")["max_cos"]
+    thr = float(cfg.eval.get("dedup_threshold", 0.95))
+    return np.array([d.get(k, 0.0) < thr for k in keys])
+
+
 def per_image_retrieval(tower, queries, V, slices, ks, dev):
     """Query i should retrieve test image i. R@k = own image within the top k of all test images; AUC = share of
     the other test images scored below the own image. Rows whose query is None are skipped."""
@@ -147,14 +161,19 @@ def evaluate(cfg, store, tower, encoder, dev):
         T = tower.encode([TEMPLATE.format(surface[c]) for c in cons], dev)
         S = (T @ V.T).cpu().numpy() if len(cons) else np.zeros((0, len(t)))
         rare_set = set(vocab.loc[vocab["rare"], "concept"])
+        keep = near_dup_keep(cfg, store, t["key"].tolist())  # None until r-revision --step dedup has run
         for j, c in enumerate(cons):
             mask = np.zeros(len(t), bool)
             mask[list(set(members[c]))] = True
             h = _hits_against_nonrel(S[j], mask, ks)
             kind = "ent" if c[0] == "e" else ("rare" if c in rare_set else "noun")
-            per_concept.append({"concept": c, "kind": "ent" if c[0] == "e" else "noun", "group": kind,
-                                "f0": f0.get(c, 0), "n_test": int(mask.sum()), "auc": concept_auc(S[j], mask),
-                                **{f"hit@{k}": float(h[k].mean()) for k in ks}})
+            row = {"concept": c, "surface": surface[c], "kind": "ent" if c[0] == "e" else "noun", "group": kind,
+                   "f0": f0.get(c, 0), "n_test": int(mask.sum()), "auc": concept_auc(S[j], mask),
+                   **{f"hit@{k}": float(h[k].mean()) for k in ks}}
+            if keep is not None:  # the same query scored without test images that near-duplicate a training image
+                row["n_test_dedup"] = int(mask[keep].sum())
+                row["auc_dedup"] = concept_auc(S[j][keep], mask[keep])
+            per_concept.append(row)
     pc = pd.DataFrame(per_concept)
     if len(pc):
         pc["bin"] = np.floor(np.log2(pc["f0"].clip(lower=1))).astype(int)
@@ -169,6 +188,12 @@ def evaluate(cfg, store, tower, encoder, dev):
             "by_bin": {int(b): float(g[f"hit@{ks[-1]}"].mean()) for b, g in pc.groupby("bin")},
             "auc_by_bin": {int(b): float(g["auc"].mean()) for b, g in pc.groupby("bin")},
         }
+        if "auc_dedup" in pc:
+            ok = pc["n_test_dedup"] >= 1
+            for name, g in (("entity", "ent"), ("common_noun", "noun"), ("rare_noun", "rare")):
+                sel = ok & (pc.group == g)
+                metrics["template"][name]["AUC_dedup"] = float(pc.loc[sel, "auc_dedup"].mean()) if sel.any() else None
+            metrics["template"]["all"]["AUC_dedup"] = float(pc.loc[ok, "auc_dedup"].mean()) if ok.any() else None
     metrics["zeroshot"] = zero_shot(cfg, store, tower, encoder, dev)
     log(f"[eval] alt R@5 all={metrics['alt']['all'].get('R@5')} entity={metrics['alt']['entity'].get('R@5')} "
         f"| template concepts={len(pc)}")

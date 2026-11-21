@@ -90,6 +90,8 @@ def build_parser():
     add("c-handcheck", "C: sheet of 300 anchors to check by hand")
     add("c-figures", "C7: the paper's figures from the analysis tables -> figures/")
     add("pilot-report", "pilot: go / no-go report from everything run so far (use with --profile pilot)")
+    rv = add("r-revision", "manuscript revision: near duplicates, re-evaluation of kept towers, results zip")
+    rv.add_argument("--step", choices=["dedup", "reeval", "export", "all"], default="all")
     # internal workers
     for name in ("_caption", "_finetune"):
         w = add(name, argparse.SUPPRESS)
@@ -216,6 +218,9 @@ def run(args, cfg, store, child):
     elif c == "c-figures":
         from gke.analysis.figures import run as figs
         figs(cfg, store)
+    elif c == "r-revision":
+        from gke.analysis.revision import run as revision
+        revision(cfg, store, args.step)
     elif c == "c-handcheck":
         from gke.analysis.stats import handcheck_anchors
         handcheck_anchors(cfg, store)
