@@ -277,3 +277,31 @@ save(t7, "tableR7_checked_names",
      "Name-only AUC gap on the detector's 75 names, on the 53 judged real names in the hand check "
      "(data/names_checked.csv), and on those minus 3 names that only label the image's source "
      "(Pinterest, Shutterstock, Reuters).")
+
+# ---------------------------------------------------------------- table R8: untuned CLIP text encoder baseline
+import json as _json
+_u = pd.read_parquet(DATA / "untuned_clip_per_concept.parquet").set_index("concept")
+_um = _json.loads((DATA / "untuned_clip_metrics.json").read_text())
+rows = []
+for cap in CAPS:
+    for s in ("R0", "R1", "R4", "R13"):
+        a = concept_auc("clip-pretrained", cap, s)
+        row = [CAPS[cap] if s != "R0" else "alt-text", s]
+        for group in ("ent", "noun"):
+            g = a[1]
+            cons = [c for c in g[g == group].index if group != "ent" or NAME_FILTER is None or c in NAME_FILTER]
+            est = boot_mean([a[0].loc[cons].to_numpy(), _u.loc[cons, "auc"].to_numpy()], lambda m: m[0] - m[1])
+            row += [round(a[0].loc[cons].mean(), 3), ci(*est[:3])]
+        lw = runs[(runs.setup == "clip-pretrained") & (runs["x.strategy"] == s) &
+                  (runs["x.loop"] == ("gen0" if s == "R0" else {"F": "florence_main", "L": "llava"}[cap]))]
+        row.append(round(lw["m.zeroshot.letitwag.top1"].mean(), 3))
+        rows.append(row)
+_g = _u["group"]
+_names = [c for c in _g[_g == "ent"].index if NAME_FILTER is None or c in NAME_FILTER]
+rows.append(["(none)", "untuned", round(_u.loc[_names, "auc"].mean(), 3), "–",
+             round(_u.loc[_g == "noun", "auc"].mean(), 3), "–", _um["zeroshot"]["letitwag"]["top1"]])
+t8 = pd.DataFrame(rows, columns=["Captions", "Model", "Names AUC", "Names vs untuned [95% CI]", "Common AUC",
+                                 "Common vs untuned [95% CI]", "Let-It-Wag top-1"])
+save(t8, "tableR8_untuned_baseline",
+     "CLIP + pretrained text encoder, style-free queries. Each fine-tuned model compared with CLIP's text encoder "
+     "before any fine-tuning (paired concept bootstrap).")

@@ -484,11 +484,17 @@ p("The loss persists in the other two setups, though it is smaller with a pretra
   "common nouns change by less than 0.01 in both cases. With the SigLIP image encoder and Florence-2 captions, "
   "names fall by 0.026 and common nouns by 0.002. The single-seed SigLIP run with LLaMA-3 captions shows the "
   "largest drop in the study, 0.093 for names and 0.068 for common nouns. Every name interval excludes zero.")
-p("Let-It-Wag gives separate support. With the pretrained text encoder, which scores well above chance on this "
-  "benchmark, top-1 accuracy on its long-tail concepts falls from 0.270 for the alt-text model to 0.204 with "
-  "Florence-2 captions and 0.188 with LLaMA-3 captions. The BERT encoders score near chance on Let-It-Wag "
-  "(0.02–0.04), so it says little about them. We did not evaluate the untuned CLIP text encoder, so part of this "
-  "drop may come from fine-tuning on text unlike CLIP's pretraining data rather than from missing names.")
+p("An untuned baseline shows what the pretrained-encoder gap means. Before any fine-tuning, CLIP's text encoder "
+  "scores 0.834 on the 53 names and 0.778 on common nouns. Fine-tuning on alt-text raises name AUC by 0.029 (95% "
+  "CI 0.017 to 0.041). Fine-tuning on Florence-2 captions leaves it where it started (−0.001, CI −0.017 to 0.015), "
+  "and fine-tuning on LLaMA-3 captions raises it by only 0.012. Common nouns gain 0.016 to 0.023 with every caption "
+  "set. In this setup, then, the name gap is name knowledge that alt-text adds and synthetic captions do not, "
+  "rather than damage done by fine-tuning.")
+p("Let-It-Wag tells a related story. The untuned encoder scores 0.279 top-1 on its long-tail concepts, and "
+  "fine-tuning on alt-text keeps it close to that level (0.270). Fine-tuning on synthetic captions lowers it to "
+  "0.204 with Florence-2 and 0.188 with LLaMA-3. Here training on synthetic captions removes long-tail knowledge "
+  "that the encoder already had. Our data cannot tell whether the missing names or the change of writing style "
+  "causes this. The BERT encoders score near chance on Let-It-Wag (0.02–0.04), so it says little about them.")
 p("Three checks support these results. First, on all 75 detected names, including the 22 that are not clear "
   "names, the name gaps in the primary setup are larger (0.055 with Florence-2 and 0.073 with LLaMA-3 captions). "
   "Second, removing the 177 near-duplicate test images changes no gap by more than 0.002. Third, the "
@@ -508,11 +514,13 @@ table(["Setup", "Captions", "Seeds", "Names: R0", "Names: R1", "Names: R1 − R0
        ["CLIP + pretrained text", "Florence-2", "3", "0.863", "0.833", "−0.030 [−0.046, −0.015]", "−0.007 [−0.011, −0.002]", "0.270 / 0.204"],
        ["CLIP + pretrained text", "LLaMA-3", "3", "0.863", "0.846", "−0.017 [−0.030, −0.006]", "−0.001 [−0.005, +0.002]", "0.270 / 0.188"],
        ["SigLIP + BERT", "Florence-2", "3", "0.837", "0.811", "−0.026 [−0.046, −0.010]", "−0.002 [−0.007, +0.003]", "0.024 / 0.041"],
-       ["SigLIP + BERT", "LLaMA-3", "1", "0.837", "0.744", "−0.093 [−0.124, −0.067]", "−0.068 [−0.074, −0.062]", "0.024 / 0.023"]],
+       ["SigLIP + BERT", "LLaMA-3", "1", "0.837", "0.744", "−0.093 [−0.124, −0.067]", "−0.068 [−0.074, −0.062]", "0.024 / 0.023"],
+       ["CLIP text encoder, not fine-tuned", "–", "–", "0.834", "–", "–", "–", "0.279"]],
       [1500, 950, 650, 750, 750, 1650, 1650, 1460])
 p("Queries are “a photo of {concept}.” for the 53 hand-checked names and 730 common nouns with at least five test "
   "images; AUC of 0.5 is chance. Per-concept AUCs are averaged over seeds; intervals come from 2,000 paired "
-  "bootstrap resamples of concepts. R0 has three seeds in every setup.")
+  "bootstrap resamples of concepts. R0 has three seeds in every setup. The last row is CLIP's text encoder before "
+  "any fine-tuning (common nouns 0.778), the starting point of the pretrained-text setup.")
 h3("F. Preservation Strategies on the Style-Free Test")
 p("Table IX and Fig. 7 compare the strategies on the style-free test. With Florence-2 captions, random retention "
   "recovers the name gap slowly: 11–13% at 1% and 5% retention, 40% at 20% and 66% at 50%. Anchoring does far "
@@ -607,8 +615,7 @@ p("The study is small by the standards of vision-language pretraining: 100,000 t
   "for the study, anchoring was tested with it alone, LLaMA-3 is the only production recaptioner, and the fusion "
   "baseline uses one small LLM. The test names are ones the automatic detector found; since it misses about 41% "
   "of real names, mostly brands, and anchoring uses the same detector, the results describe detector-visible "
-  "names. Each hand check was made by a single author, with no second annotator. We did not evaluate the untuned "
-  "CLIP text encoder. Captions were cut at 77 tokens, which affects some LLaMA-3 captions and may explain part of "
+  "names. Each hand check was made by a single author, with no second annotator. Captions were cut at 77 tokens, which affects some LLaMA-3 captions and may explain part of "
   "the LLaMA-3 common-noun drop and the weak result of appended names with LLaMA-3 captions. SigLIP "
   "with LLaMA-3 captions has a single seed in the style-free test. The generational test follows one greedy "
   "Florence-2 loop and does not train downstream models. Person names are excluded throughout.")
@@ -621,7 +628,8 @@ p("This study separated two effects of recaptioning that the standard test mixes
   "LLaMA-style queries the LLaMA-trained model scores 0.822 against 0.482 for the alt-text model. On style-free "
   "queries a smaller loss remains. Synthetic captions lower the AUC for hand-checked names by 0.036 (Florence-2) "
   "and 0.048 (LLaMA-3) in the primary setup, by 0.017–0.030 with a pretrained text encoder and by 0.026 with "
-  "SigLIP, and every interval excludes zero. With Florence-2 captions, common nouns are kept. With our Florence-2 "
+  "SigLIP, and every interval excludes zero. Against an untuned baseline, this gap is name knowledge that alt-text "
+  "adds and synthetic captions do not. With Florence-2 captions, common nouns are kept. With our Florence-2 "
   "captioner, anchoring recovers 69% of the name gap with 0.31 original words per image, 57 points above random "
   "retention at that word budget, while targeted selection shows no detectable benefit beyond anchoring and LLM "
   "fusion recovers 2% or less. Three generations of "
@@ -635,7 +643,7 @@ p("Several questions remain open. The first is scale: the same tests should be r
   "models, and build anchoring into captioners so that synthetic captions keep specific facts without losing their fluency.")
 h2("Data and Code Availability")
 p("The code, caption strategies, concept lists, hand-check sheets and per-run results are available at "
-  "[repository link to be added].")
+  "https://github.com/ahsen-dev86/gke-tas.")
 B.append(("refs",))
 
 # ------------------------------------------------------------------------------------------ citation numbers
