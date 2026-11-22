@@ -94,6 +94,31 @@ def reeval(cfg, store):
         torch.cuda.empty_cache()
 
 
+def untuned(cfg, store):
+    """CLIP's pretrained text encoder with no fine-tuning at all: the baseline for the pretrained-text setup
+    (style-free name-only AUC, query-style retrieval and the zero-shot benchmarks, Let-It-Wag included)."""
+    from gke.train.textenc import TextTower
+    out_pc, out_m = f"{OUT}/untuned_clip_per_concept.parquet", f"{OUT}/untuned_clip_metrics.json"
+    if store.exists(out_m):
+        log(f"[revision] {out_m} already in the store")
+        return
+    dev = torch.device("cuda" if torch.cuda.is_available() else "cpu")
+    c = _wrap(dict(cfg))
+    c["train"] = dict(cfg.train, encoder="clip", text_init="pretrained")
+    c = _wrap(c)
+    emb, _ = load_emb(store, "clip", "test")
+    tower = TextTower(c, "clip", "pretrained", emb.shape[1]).to(dev).eval()
+    with torch.no_grad():
+        metrics, pc = evaluate(c, store, tower, "clip", dev)
+    pc.to_parquet(store.path(out_pc), index=False)
+    store.path(out_m).write_text(json.dumps(metrics, indent=2, default=float))
+    store.commit(add=[out_pc, out_m])
+    t, z = metrics["template"], metrics["zeroshot"]
+    log(f"[revision] untuned CLIP text encoder: names AUC {t['entity']['AUC']:.4f}, common nouns "
+        f"{t['common_noun']['AUC']:.4f}, Let-It-Wag top-1 {z.get('letitwag', {}).get('top1')}, "
+        f"alt R@5 {metrics['alt']['all'].get('R@5')}")
+
+
 def _name_sheet(cfg, store, df):
     """The style-free test's names with example alt-texts, for checking by hand that each is a real name."""
     r0 = df[(df["x.strategy"] == "R0") & (df["x.tag"] == "sty") & (df["x.text_init"] == "bert")
@@ -131,7 +156,8 @@ def export(cfg, store):
             if p:
                 shutil.copy(p, root / "per_concept" / f"{rid}__{name}.parquet")
                 n += 1
-    for rel in (NEAR_DUPS, f"{OUT}/near_dups_summary.json"):
+    for rel in (NEAR_DUPS, f"{OUT}/near_dups_summary.json", f"{OUT}/untuned_clip_per_concept.parquet",
+                f"{OUT}/untuned_clip_metrics.json"):
         p = store.pull(rel)
         if p:
             shutil.copy(p, root / Path(rel).name)
@@ -149,4 +175,4 @@ def export(cfg, store):
 
 def run(cfg, store, step):
     for s in (["dedup", "reeval", "export"] if step == "all" else [step]):
-        {"dedup": dedup, "reeval": reeval, "export": export}[s](cfg, store)
+        {"dedup": dedup, "reeval": reeval, "untuned": untuned, "export": export}[s](cfg, store)

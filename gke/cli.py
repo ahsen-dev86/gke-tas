@@ -91,7 +91,7 @@ def build_parser():
     add("c-figures", "C7: the paper's figures from the analysis tables -> figures/")
     add("pilot-report", "pilot: go / no-go report from everything run so far (use with --profile pilot)")
     rv = add("r-revision", "manuscript revision: near duplicates, re-evaluation of kept towers, results zip")
-    rv.add_argument("--step", choices=["dedup", "reeval", "export", "all"], default="all")
+    rv.add_argument("--step", choices=["dedup", "reeval", "untuned", "export", "all"], default="all")
     # internal workers
     for name in ("_caption", "_finetune"):
         w = add(name, argparse.SUPPRESS)
