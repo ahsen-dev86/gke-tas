@@ -70,12 +70,11 @@ def _thumb(img):
     img.thumbnail((THUMB, THUMB))
     b = io.BytesIO()
     img.save(b, format="JPEG", quality=85)
-    b.seek(0)
-    return b
+    return b.getvalue()
 
 
 def _workbook(path, title, columns, rows, image_col, questions, widths):
-    """rows: list of dicts with column values; the image column holds a JPEG BytesIO."""
+    """rows: list of dicts with column values; the image column holds JPEG bytes."""
     from openpyxl import Workbook
     from openpyxl.drawing.image import Image as XLImage
     from openpyxl.styles import Alignment, Font, PatternFill
@@ -101,7 +100,7 @@ def _workbook(path, title, columns, rows, image_col, questions, widths):
                 continue
             cell = ws.cell(row=r, column=j + 1, value=row.get(name, ""))
             cell.alignment = Alignment(wrap_text=True, vertical="top")
-        im = XLImage(row[image_col])
+        im = XLImage(io.BytesIO(row[image_col]))  # a fresh stream per workbook: openpyxl closes it on save
         ws.add_image(im, f"{chr(65 + columns.index(image_col))}{r}")
         ws.row_dimensions[r].height = THUMB * 0.75 + 6
     wb.save(path)
@@ -201,13 +200,19 @@ def run(cfg, store):
     pd.DataFrame(key_rows).to_csv(root / "private" / "relevance_key.csv", index=False, encoding="utf-8-sig")
     cols = ["item_id", "name", "image", "Does the image show it?", "notes"]
     for a in (1, 2):
-        for r in rows:
-            r["image"].seek(0)
         _workbook(root / "for_annotators" / f"relevance_annotator_{a}.xlsx", "relevance", cols, rows, "image",
                   {"D": ["yes", "no", "unsure"]}, [8, 16, 36, 18, 30])
     log(f"[annotate] relevance: {len(rows)} images for {len(names)} names")
 
-    # ------------------------------------------------------------ task 2: anchoring
+    (root / "for_annotators" / "INSTRUCTIONS.md").write_text(INSTRUCTIONS, encoding="utf-8")
+    try:
+        _anchoring(cfg, store, root, meta, image)
+    except Exception as e:  # the relevance pack is the important one: still zip it
+        log(f"[annotate] anchoring pack failed ({type(e).__name__}: {e}); the relevance pack is complete")
+    _zip(root)
+
+
+def _anchoring(cfg, store, root, meta, image):
     from gke.text import concepts as C
     anc = C.load(store, "anchors")
     con = C.load(store, "concepts").set_index("key")
@@ -228,14 +233,13 @@ def run(cfg, store):
     cols = ["item_id", "image", "alt-text", "names the model had to mention", "caption", "Q1 image fits the name?",
             "Q2 caption right apart from the name?", "Q3 name attached to the wrong thing?", "notes"]
     for a in (1, 2):
-        for r in rows:
-            r["image"].seek(0)
         _workbook(root / "for_annotators" / f"anchoring_annotator_{a}.xlsx", "anchoring", cols, rows, "image",
                   {"F": ["yes", "no", "can't tell"], "G": ["yes", "partly", "no"], "H": ["yes", "no"]},
                   [8, 36, 30, 22, 34, 14, 16, 16, 24])
-    (root / "for_annotators" / "INSTRUCTIONS.md").write_text(INSTRUCTIONS, encoding="utf-8")
     log(f"[annotate] anchoring: {len(rows)} images")
 
+
+def _zip(root):
     z = root.with_suffix(".zip")
     with zipfile.ZipFile(z, "w", zipfile.ZIP_DEFLATED) as f:
         for p in root.rglob("*"):
