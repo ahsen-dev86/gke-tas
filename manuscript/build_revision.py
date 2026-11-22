@@ -29,6 +29,7 @@ REFS = {
     "veclip": 'Z. Lai *et al.*, “VeCLIP: Improving CLIP training via visual-enriched captions,” in *Proc. Eur. Conf. Comput. Vis. (ECCV)*, 2024.',
     "capsfusion": 'Q. Yu *et al.*, “CapsFusion: Rethinking image-text data at scale,” in *Proc. IEEE/CVF Conf. Comput. Vis. Pattern Recognit. (CVPR)*, 2024.',
     "recap": 'X. Li *et al.*, “What if we recaption billions of web images with LLaMA-3?,” in *Proc. 42nd Int. Conf. Mach. Learn. (ICML)*, vol. 267, 2025, pp. 35957–35976.',
+    "kale": 'A. Awadalla *et al.*, “BLIP3-KALE: Knowledge augmented large-scale dense captions,” arXiv:2411.07461, 2024.',
     "revisit": 'Z. Lai *et al.*, “Revisit large-scale image-caption data in pre-training multimodal foundation models,” in *Proc. 13th Int. Conf. Learn. Represent. (ICLR)*, 2025.',
     "udandarao": 'V. Udandarao *et al.*, “No ‘zero-shot’ without exponential data: Pretraining concept frequency determines multimodal model performance,” in *Adv. Neural Inf. Process. Syst. (NeurIPS)*, 2024.',
     "parashar": 'S. Parashar *et al.*, “The neglected tails in vision-language models,” in *Proc. IEEE/CVF Conf. Comput. Vis. Pattern Recognit. (CVPR)*, 2024.',
@@ -88,6 +89,7 @@ TABLE1 = [
     ("alemohammad", 2024, N, P, N, Y, N, "Self-consuming image generators degrade without fresh real data."),
     ("florence2", 2024, N, N, Y, N, Y, "Compact vision-language model; our second recaptioner."),
     ("altogether", 2024, Y, P, Y, N, N, "Re-aligns alt-text to the image so that captions keep its details."),
+    ("kale", 2024, Y, P, Y, N, Y, "Alt-text knowledge added to synthetic dense captions; 218M-pair dataset."),
     ("tale", 2024, N, Y, N, Y, N, "Truncated tails change scaling laws under model collapse."),
     ("gerstgrasser", 2024, N, N, N, Y, N, "Accumulating real and synthetic data avoids collapse."),
     ("gillman", 2024, N, N, N, Y, N, "Self-correction keeps self-consuming loops stable."),
@@ -128,10 +130,10 @@ p("Large vision-language datasets are now often recaptioned: a captioning model 
   "hand check. With alt-text queries, models trained on synthetic captions lose 28–39% of retrieval accuracy, yet "
   "each query style favours the model trained in that style. On style-free queries a smaller but real loss "
   "remains: synthetic captions lower the AUC for hand-checked names in all three model setups, by 0.017 to 0.048 "
-  "where three seeds are available, while Florence-2 captions keep common nouns. Anchoring, which makes the "
-  "captioner mention an image's names, recovers about 70% of the name gap with 0.3 original words per image, far "
-  "more than random retention of alt-text at the same budget. Targeted selection adds nothing beyond anchoring, "
-  "and LLM fusion recovers almost none of the gap. The study offers a style-controlled test for recaptioned data "
+  "where three seeds are available, while Florence-2 captions keep common nouns. With our Florence-2 "
+  "captioner, anchoring, which makes the captioner mention an image's names, recovers about 70% of the name gap "
+  "with 0.3 original words per image, far more than random retention of alt-text at the same word budget. "
+  "Targeted selection shows no detectable benefit beyond anchoring, and LLM fusion recovers almost none of the gap. The study offers a style-controlled test for recaptioned data "
   "and a cheap way to keep names in it.")
 p("**Index Terms**: vision-language models, synthetic captions, recaptioning, contrastive learning, long-tail "
   "concepts, dataset curation, evaluation.")
@@ -175,9 +177,9 @@ li("We show that the standard alt-text query test is confounded by caption style
 li("With this test, we show that synthetic captions cost name knowledge in all three model setups. With "
    "Florence-2 captions the loss falls on names and common nouns are kept; with LLaMA-3 captions and a BERT "
    "encoder, common nouns drop as much as names.")
-li("We compare fixes on the style-free test at a matched budget of original words. Name anchoring recovers most "
-   "of the name gap with a fraction of the budget that random retention needs. Targeted selection adds nothing to "
-   "anchoring, and LLM fusion recovers almost none of the gap. The standard test ranks anchoring below random "
+li("We compare fixes on the style-free test at a matched budget of original words. With our Florence-2 "
+   "captioner, name anchoring recovers most of the name gap with a fraction of the word budget that random "
+   "retention needs. Targeted selection shows no detectable benefit beyond anchoring, and LLM fusion recovers almost none of the gap. The standard test ranks anchoring below random "
    "retention, which shows how the style confound can mislead.")
 li("We test whether concept loss compounds when a captioner is retrained on its own captions, and find no change "
    "over three generations.")
@@ -197,8 +199,9 @@ p("Nguyen et al. replaced the raw text of DataComp pairs with captions from BLIP
   "compared short and dense synthetic captions with alt-text across CLIP, multimodal LLMs and diffusion models, "
   "and found that keeping both beats synthetic captions alone [@revisit]. Altogether edits the existing alt-text "
   "to fit the image, since captions written from scratch tend to drop or generalise the specific details that "
-  "alt-text holds [@altogether]. Together, these studies show that synthetic captions lose detail and that "
-  "original text helps. They judge the effect on downstream benchmarks, however, and do not test which concepts "
+  "alt-text holds [@altogether]. BLIP3-KALE works at a larger scale, adding knowledge from the alt-text to "
+  "synthetic dense captions to build 218 million factually grounded captions [@kale]. Together, these studies show that synthetic captions lose detail and that "
+  "original text helps. Most of them judge the effect on downstream benchmarks, however, and do not test which concepts "
   "a trained model loses once caption style is held fixed.")
 h3("B. Long-Tail and Entity Concepts")
 p("A model's accuracy on a concept depends on how often the concept appears in its training data. Udandarao et "
@@ -234,10 +237,14 @@ p("Data curation choices change what a model learns. T-MARS, for instance, showe
 B.append(("table1",))
 h3("E. How This Work Relates to Prior Work")
 p("The closest works are the recaptioning studies [@nguyen], [@recap], [@revisit], [@capsfusion], "
-  "[@altogether]. They establish that synthetic captions lose detail and that keeping some original text helps, so "
-  "neither finding is new here. This paper adds a measurement. We separate caption style from knowledge with a "
-  "style-free test, show at the model level which kinds of concepts are lost and in which setups, and compare "
-  "fixes on that test at a matched budget of original words. Oh et al. also compare recaptioned data at a fixed "
+  "[@altogether], [@kale]. They report that synthetic captions lose detail and that keeping or reusing the "
+  "original text helps, and our caption-level results agree with them. This paper builds on that work in three "
+  "ways. It separates caption style from knowledge with a style-free test, so that a drop in accuracy can be read "
+  "as lost knowledge. It shows at the model level which kinds of concepts are lost, and in which model setups. "
+  "And it compares fixes on that test against random retention at a matched budget of original words. Anchoring, "
+  "one of the fixes we test, is close in spirit to Altogether and KALE, which also carry alt-text facts into "
+  "synthetic captions [@altogether], [@kale]. We use it as a controlled way to test whether names in captions "
+  "reach the model, not as a new captioning method. Oh et al. also compare recaptioned data at a fixed "
   "budget [@oh], but for text-to-image training and with caption length as the budget. Long-tail studies "
   "[@udandarao], [@parashar] relate accuracy to concept frequency in fixed, pretrained models, whereas we change "
   "the captions and measure the effect. Our generational test is narrower than the model-collapse studies "
@@ -299,7 +306,8 @@ p("Each strategy turns the alt-text and the synthetic captions into exactly one 
   "therefore depends on the captions it starts from: 2.96 words per image with Florence-2 and 1.88 with LLaMA-3.")
 ttl("TABLE II", "Caption Strategies")
 reuse("T1")
-p("R8, R10 and R11 need anchored captions and run on Florence-2 only. TAS = targeted alt-text selection.")
+p("R8, R10 and R11 need anchored captions and run on Florence-2 only. TAS = targeted alt-text selection. IDs follow the study plan; "
+  "R6, R7 and R9 were not part of the main study.")
 p("Targeted alt-text selection (TAS) chooses which 5% of images keep their alt-text. A concept is eligible if it "
   "is real, appears at least m̂ times in the alt-text, and appears fewer than m̂ times in the synthetic captions. "
   "In other words, it is learnable from the original data but lost after recaptioning. We set m̂ = 4, the "
@@ -424,8 +432,10 @@ p("Two results on this test are hard to explain as a loss of knowledge. First, t
   "fit a different explanation: a model trained on synthetic captions is being tested in a writing style it has "
   "never seen.")
 p("On this test, random retention of 5% of the alt-text recovers 47% of the gap with Florence-2 and 55–66% with "
-  "LLaMA-3. LLM fusion falls 32 and 54 points below random retention at its own budget (CLIP + BERT and the "
-  "pretrained text encoder), and appended names fall 19 and 30 points below. Section IV-F tests whether these "
+  "LLaMA-3. With Florence-2 captions, LLM fusion falls 32 points below random retention at its own budget and "
+  "appended names 24 points below (Table V). With LLaMA-3 captions, fusion falls 32 points below with the BERT "
+  "encoder and 54 points below with the pretrained text encoder, and appended names 19 and 30 points below "
+  "(Table VI). Section IV-F tests whether these "
   "rankings survive once style is removed.")
 ttl("TABLE V", "Florence-2 Captions: Strategies Scored With Alt-Text Queries (CLIP + BERT)")
 reuse("T4")
@@ -434,13 +444,14 @@ p("Means over 3 seeds; seed standard deviations are at most 0.015. Adv. = matche
   "and have no advantage. Table IX gives the style-free comparison.")
 ttl("TABLE VI", "LLaMA-3 Captions Across Three Model Setups (Alt-Text Queries, R@5)")
 table(["Setup", "R0", "R1", "Loss, all (%)", "Loss, names (%)", "Loss, common (%)", "R4: R@5 (rec.)",
-       "R13: R@5 (rec.)", "Flickr R@5, R1 / R0"],
-      [["CLIP + BERT", "0.448", "0.275", "39", "37", "39", "0.374 (57%)", "0.348 (42%)", "0.630 / 0.514"],
-       ["CLIP + pretrained text", "0.836", "0.754", "10", "9", "10", "0.808 (66%)", "0.774 (25%)", "0.861 / 0.855"],
-       ["SigLIP + BERT", "0.488", "0.356", "27", "29", "27", "0.428 (55%)", "0.400 (33%)", "0.649 / 0.516"]],
-      [1500, 700, 700, 900, 900, 900, 1200, 1200, 1360])
+       "R13: R@5 (rec.)", "R13 adv. (pts)", "R12 adv. (pts)", "Flickr R@5, R1 / R0"],
+      [["CLIP + BERT", "0.448", "0.275", "39", "37", "39", "0.374 (57%)", "0.348 (42%)", "−32.3", "−18.5", "0.630 / 0.514"],
+       ["CLIP + pretrained text", "0.836", "0.754", "10", "9", "10", "0.808 (66%)", "0.774 (25%)", "−53.8", "−30.1", "0.861 / 0.855"],
+       ["SigLIP + BERT", "0.488", "0.356", "27", "29", "27", "0.428 (55%)", "0.400 (33%)", "–", "–", "0.649 / 0.516"]],
+      [1150, 700, 700, 820, 820, 820, 920, 920, 650, 650, 1210])
 p("Means over 3 seeds. Loss = (R0 − R1) / R0 on all, name and common-object queries. R4 keeps 0.54 original words "
-  "per image and R13 keeps 1.88.")
+  "per image and R13 keeps 1.88. Adv. = matched-budget advantage over random retention with alt-text queries, in "
+  "points of the gap; SigLIP was run without a random-retention curve.")
 h3("D. Style or Knowledge?")
 p("Table VII scores the same models with queries in three styles. For each query style, the model trained in that "
   "style wins. On LLaMA-style queries, the LLaMA-trained model reaches 0.822 R@5, against 0.482 for the alt-text "
@@ -451,8 +462,8 @@ p("Table VII scores the same models with queries in three styles. For each query
   "Section IV-C is therefore a style match, not lost knowledge, and retrieval with full captions cannot by itself "
   "show what a model knows.")
 img("figS1")
-cap("Fig. 5. Text-to-image R@5 by query style (CLIP + BERT, seeds 0 and 1). For each style, the model trained in "
-    "that style retrieves best. Dots are seeds.")
+cap("Fig. 5. Text-to-image R@5 by query style (CLIP + BERT). For each style, the model trained in that style "
+    "retrieves best. Bars are means of seeds 0 and 1, shown as dots; Table VII gives three-seed means.")
 ttl("TABLE VII", "Text-to-Image R@5 by Query Style (CLIP + BERT)")
 table(["Trained on", "Alt-text queries", "Florence-style queries", "LLaMA-style queries"],
       [["Alt-text (R0)", "**0.449**", "0.410", "0.482"],
@@ -476,14 +487,16 @@ p("The loss persists in the other two setups, though it is smaller with a pretra
 p("Let-It-Wag gives separate support. With the pretrained text encoder, which scores well above chance on this "
   "benchmark, top-1 accuracy on its long-tail concepts falls from 0.270 for the alt-text model to 0.204 with "
   "Florence-2 captions and 0.188 with LLaMA-3 captions. The BERT encoders score near chance on Let-It-Wag "
-  "(0.02–0.04), so it says little about them.")
+  "(0.02–0.04), so it says little about them. We did not evaluate the untuned CLIP text encoder, so part of this "
+  "drop may come from fine-tuning on text unlike CLIP's pretraining data rather than from missing names.")
 p("Three checks support these results. First, on all 75 detected names, including the 22 that are not clear "
   "names, the name gaps in the primary setup are larger (0.055 with Florence-2 and 0.073 with LLaMA-3 captions). "
   "Second, removing the 177 near-duplicate test images changes no gap by more than 0.002. Third, the "
   "common-noun result shows that the short template does not by itself favour the alt-text model. Names and "
   "common nouns also differ in frequency, tokenisation and how visible they are, so we do not treat common nouns "
   "as a full control. The evidence for a name loss is that it appears in every setup with an interval that "
-  "excludes zero.")
+  "excludes zero. We did not test the difference between the name and common-noun gaps directly, so "
+  "“selective” here means that names fall clearly while common nouns do not.")
 newimg(RFIG / "figR1_gap_by_setup.png", 6.5)
 cap("Fig. 6. Change in style-free AUC when training on synthetic captions instead of alt-text (R1 − R0), for the 53 "
     "hand-checked names and 730 common nouns, in each setup. Error bars are 95% concept-bootstrap intervals.")
@@ -505,18 +518,25 @@ p("Table IX and Fig. 7 compare the strategies on the style-free test. With Flore
   "recovers the name gap slowly: 11–13% at 1% and 5% retention, 40% at 20% and 66% at 50%. Anchoring does far "
   "better. With 0.31 original words per image, anchoring alone (R8) recovers 69% of the gap, 57 points above "
   "random retention at the same budget. Random 5% with anchoring (R11) recovers 82%, and TAS (R10) 74%. Common "
-  "nouns stay between 0.802 and 0.810 under all of these strategies.")
+  "nouns stay between 0.802 and 0.810 under all of these strategies. The word budget favours anchoring by design: "
+  "anchoring spends its words almost entirely on names, while random retention spends them on whole captions. The "
+  "comparison therefore shows how much name knowledge each original word buys, not that anchoring beats retention "
+  "at an equal number of names kept.")
 p("Anchoring, not targeting, drives the gain. TAS and its random control R11 differ by 0.003 AUC on names (95% CI "
   "−0.007 to 0.002), which makes them equivalent within the ±0.01 margin. TAS and anchoring alone are also "
   "equivalent (difference 0.002). TAS does beat random 5% without anchoring (0.022, CI 0.008 to 0.039), but only "
-  "because it includes anchoring. One possible reason that targeting adds little is that the rarest concepts TAS "
+  "because it includes anchoring. The margin is about a quarter of the name gap, and the test covers only names "
+  "with at least five test images. These are mid-frequency names rather than the rarest concepts that TAS "
+  "targets, so the result shows no detectable benefit of targeting for these names, not that targeting never "
+  "helps. One possible reason that targeting adds little is that the rarest concepts TAS "
   "favours appear too few times for the encoder to learn them; we have not tested this directly.")
 p("The standard test misjudged anchoring. With alt-text queries, anchoring alone sat 12 points below the "
   "random-retention curve (Table V), because anchored captions keep the synthetic style while retained alt-text "
   "matches the queries. On the style-free test the same runs sit 57 points above it. Rankings of fixes made with "
   "alt-text queries should therefore be read with care.")
 p("Appending the alt-text's names to the caption (R12) also helps with Florence-2 captions (53% recovery, 42 "
-  "points above random retention), but not with LLaMA-3 captions (8%, 26 points below). Names appended to a "
+  "points above random retention), but not with LLaMA-3 captions (8%, 26 points below). Its interval with Florence-2 captions overlaps that of "
+  "anchoring, so we do not rank the two. Names appended to a "
   "50-word LLaMA-3 caption may often fall beyond the 77-token limit and be cut. LLM fusion (R13) recovers almost "
   "none of the name gap: 2% with Florence-2 captions, with a wide interval, and −27% with LLaMA-3 captions. It "
   "also lowers common-noun AUC below the synthetic-only model with both captioners (0.774 against 0.803, and 0.747 "
@@ -571,11 +591,12 @@ p("The results give a consistent picture. Recaptioners describe what is visible 
   "overstates the overall loss, because it mixes style with knowledge, and it can rank fixes wrongly. Generic "
   "benchmarks point the other way, partly for reasons of style, so a dataset builder who looks only at them will "
   "see recaptioning as a pure gain.")
-p("For practice, the most useful finding is that anchoring works. Asking the captioner to mention an image's names "
-  "keeps most of the name knowledge at a cost of a few words per caption, without keeping the rest of the "
-  "alt-text. Random retention of alt-text is a sound baseline and should be the reference for any fix. Targeted "
-  "selection and LLM fusion did not beat it in our runs. Since one round of recaptioning causes most of the loss, "
-  "the fix belongs in the first round.")
+p("For practice, the most useful finding is that anchoring worked with our Florence-2 captioner. Asking it to "
+  "mention an image's names kept most of the name knowledge at a cost of a few words per caption, without keeping "
+  "the rest of the alt-text. Whether this carries over to production recaptioners is untested. Random retention "
+  "of alt-text is a sound baseline and should be the reference for any fix. Targeted selection and LLM fusion did "
+  "not beat it in our runs. In our captioner loop most of the loss happened in the first round, which suggests "
+  "applying fixes when captions are first written.")
 h3("I. Limitations")
 p("The study is small by the standards of vision-language pretraining: 100,000 training images, a frozen image "
   "encoder and 650 training steps. Both image encoders were pretrained on web alt-text, so the results describe "
@@ -583,7 +604,12 @@ p("The study is small by the standards of vision-language pretraining: 100,000 t
   "pretraining. The style-free test rests on 53 hand-checked names and 730 common nouns. No rare noun has enough "
   "test images, so the rare-noun claim rests on caption-level evidence only. Relevance labels come from alt-text, "
   "which may favour the alt-text model; AUC softens this but does not remove it. The Florence-2 captioner is tuned "
-  "for the study, LLaMA-3 is the only production recaptioner, and the fusion baseline uses one small LLM. SigLIP "
+  "for the study, anchoring was tested with it alone, LLaMA-3 is the only production recaptioner, and the fusion "
+  "baseline uses one small LLM. The test names are ones the automatic detector found; since it misses about 41% "
+  "of real names, mostly brands, and anchoring uses the same detector, the results describe detector-visible "
+  "names. Each hand check was made by a single author, with no second annotator. We did not evaluate the untuned "
+  "CLIP text encoder. Captions were cut at 77 tokens, which affects some LLaMA-3 captions and may explain part of "
+  "the LLaMA-3 common-noun drop and the weak result of appended names with LLaMA-3 captions. SigLIP "
   "with LLaMA-3 captions has a single seed in the style-free test. The generational test follows one greedy "
   "Florence-2 loop and does not train downstream models. Person names are excluded throughout.")
 
@@ -595,17 +621,18 @@ p("This study separated two effects of recaptioning that the standard test mixes
   "LLaMA-style queries the LLaMA-trained model scores 0.822 against 0.482 for the alt-text model. On style-free "
   "queries a smaller loss remains. Synthetic captions lower the AUC for hand-checked names by 0.036 (Florence-2) "
   "and 0.048 (LLaMA-3) in the primary setup, by 0.017–0.030 with a pretrained text encoder and by 0.026 with "
-  "SigLIP, and every interval excludes zero. With Florence-2 captions, common nouns are kept. Anchoring recovers "
-  "69% of the name gap with 0.31 original words per image, 57 points above random retention at that budget, "
-  "while targeted selection adds nothing to anchoring and LLM fusion recovers 2% or less. Three generations of "
+  "SigLIP, and every interval excludes zero. With Florence-2 captions, common nouns are kept. With our Florence-2 "
+  "captioner, anchoring recovers 69% of the name gap with 0.31 original words per image, 57 points above random "
+  "retention at that word budget, while targeted selection shows no detectable benefit beyond anchoring and LLM "
+  "fusion recovers 2% or less. Three generations of "
   "self-training leave the captioner's name retention flat at about 14%. Dataset builders should test recaptioned "
   "data with style-controlled queries and keep names in synthetic captions, for example by anchoring.")
 p("Several questions remain open. The first is scale: the same tests should be run with more images, longer "
   "training and image encoders trained jointly with the text side. The second is the tail itself. A larger test "
   "set would allow rare nouns to be tested at the model level, and entity benchmarks such as OVEN and "
   "Encyclopedic-VQA would test names more directly. Person names, excluded here, need a study of their own. "
-  "Further work should also test more production recaptioners and stronger fusion models, and build anchoring into "
-  "captioners so that synthetic captions keep specific facts without losing their fluency.")
+  "Further work should also test anchoring with production recaptioners, compare it with stronger fusion "
+  "models, and build anchoring into captioners so that synthetic captions keep specific facts without losing their fluency.")
 h2("Data and Code Availability")
 p("The code, caption strategies, concept lists, hand-check sheets and per-run results are available at "
   "[repository link to be added].")
