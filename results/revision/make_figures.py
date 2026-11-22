@@ -83,3 +83,46 @@ ax.axhline(1, color="black", lw=0.5, ls=":")
 ax.legend(frameon=False, fontsize=6, loc="upper center", bbox_to_anchor=(0.5, -0.25), ncol=2)
 ax.set_title("Florence-2, CLIP + BERT, style-free names")
 save(fig, "figR2_name_recovery_vs_budget")
+
+# ---- figure R3: retrieval by query style, all three seeds (replaces the two-seed style-check figure)
+runs = A["runs"]
+MODELS = [("-", "R0", "Original alt-text", "#222222"), ("F", "R1", "Florence captions only", "#1b9e77"),
+          ("F", "R4", "Florence + 5% alt-text", "#66c2a5"), ("F", "R13", "Florence, LLM fusion", "#a6dba0"),
+          ("L", "R1", "LLaMA captions only", "#d95f02"), ("L", "R4", "LLaMA + 5% alt-text", "#fc8d62"),
+          ("L", "R13", "LLaMA, LLM fusion", "#fdbf6f")]
+QUERY = {"m.alt.all.R@5": "Alt-text queries", "m.florence.all.R@5": "Florence-style queries",
+         "m.llava.all.R@5": "LLaMA-style queries"}
+fig, ax = plt.subplots(figsize=(7.0, 2.6))
+w = 0.26
+for j, (col, qlab) in enumerate(QUERY.items()):
+    xs = np.arange(len(MODELS)) + (j - 1) * w
+    vals = []
+    for i, (cap, s, _, _) in enumerate(MODELS):
+        r = runs[(runs.setup == "clip-bert") & (runs.cap == cap) & (runs["x.strategy"] == s)][col]
+        vals.append(r.mean())
+        ax.scatter([xs[i]] * len(r), r, s=4, color="black", zorder=3)
+    ax.bar(xs, vals, w, label=qlab, color=["#4d4d4d", "#1b9e77", "#d95f02"][j], alpha=0.9)
+ax.set_xticks(range(len(MODELS)), [m[2] for m in MODELS], rotation=20, ha="right")
+ax.set_ylabel("Text-to-image R@5")
+ax.set_ylim(0, 0.9)
+ax.legend(frameon=False, ncol=3, loc="upper center", bbox_to_anchor=(0.5, -0.32))
+ax.set_title("For each query style, the model trained in that style retrieves best")
+save(fig, "figR3_retrieval_by_query_style")
+
+# ---- seed spread of the style-free name gap (printed for the manuscript)
+for setup in ("clip-bert", "clip-pretrained", "siglip-bert"):
+    for cap in ("F", "L"):
+        gaps = []
+        for seed in (0, 1, 2):
+            def one(strategy):
+                loop = "gen0" if strategy == "R0" else {"F": "florence_main", "L": "llava"}[cap]
+                r = runs[(runs.setup == setup) & (runs["x.loop"] == loop) & (runs["x.strategy"] == strategy)
+                         & (runs["x.seed"] == seed)]["run_id"].tolist()
+                if not r:
+                    return None
+                pc = A["pc_table"](r[0])
+                return pc.loc[[c for c in pc.index if c in A["NAME_FILTER"]], "auc"].mean()
+            a, b = one("R0"), one("R1")
+            if a is not None and b is not None:
+                gaps.append(b - a)
+        print(f"seed spread {setup} {cap}: name gap per seed {np.round(gaps, 3)}")

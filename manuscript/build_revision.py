@@ -296,7 +296,9 @@ p("The first recaptioner is the one used to build Recap-DataComp-1B: a LLaVA mod
   "serves as a controlled, gentler recaptioner rather than a typical production one.")
 p("For anchoring, the Florence-2 captioner writes a second caption for each image whose alt-text contains names or "
   "rare nouns. Decoding starts from a prefix that lists up to four of these concepts, so the caption must mention "
-  "them. Of the 100,000 training images, 20,636 have such anchors.")
+  "them. Of the 100,000 training images, 20,636 have such anchors. The anchored names come from the alt-text, so "
+  "they are exactly as reliable as the alt-text that the R0 model trains on: anchoring can repeat a wrong name, "
+  "but it adds no name that the original text did not contain.")
 h3("E. Caption Strategies")
 p("Each strategy turns the alt-text and the synthetic captions into exactly one training caption per image. Table "
   "II lists them. We also count the original words per image: the average number of alt-text words that reach "
@@ -461,9 +463,9 @@ p("Table VII scores the same models with queries in three styles. For each query
   "under alt-text queries is reversed as soon as the queries change style (Fig. 5). Most of the 28–39% gap in "
   "Section IV-C is therefore a style match, not lost knowledge, and retrieval with full captions cannot by itself "
   "show what a model knows.")
-img("figS1")
+newimg(RFIG / "figR3_retrieval_by_query_style.png", 6.5)
 cap("Fig. 5. Text-to-image R@5 by query style (CLIP + BERT). For each style, the model trained in that style "
-    "retrieves best. Bars are means of seeds 0 and 1, shown as dots; Table VII gives three-seed means.")
+    "retrieves best. Bars are means over three seeds; dots are the seeds.")
 ttl("TABLE VII", "Text-to-Image R@5 by Query Style (CLIP + BERT)")
 table(["Trained on", "Alt-text queries", "Florence-style queries", "LLaMA-style queries"],
       [["Alt-text (R0)", "**0.449**", "0.410", "0.482"],
@@ -497,12 +499,16 @@ p("Let-It-Wag tells a related story. The untuned encoder scores 0.279 top-1 on i
   "causes this. The BERT encoders score near chance on Let-It-Wag (0.02–0.04), so it says little about them.")
 p("Three checks support these results. First, on all 75 detected names, including the 22 that are not clear "
   "names, the name gaps in the primary setup are larger (0.055 with Florence-2 and 0.073 with LLaMA-3 captions). "
-  "Second, removing the 177 near-duplicate test images changes no gap by more than 0.002. Third, the "
+  "Second, removing the 177 near-duplicate test images changes no gap by more than 0.002. The "
+  "bootstrap intervals cover variation across concepts, not across training seeds, so we also checked each seed "
+  "on its own: every seed shows a name drop, with per-seed gaps between −0.012 and −0.051 in the multi-seed "
+  "setups. Third, the "
   "common-noun result shows that the short template does not by itself favour the alt-text model. Names and "
   "common nouns also differ in frequency, tokenisation and how visible they are, so we do not treat common nouns "
   "as a full control. The evidence for a name loss is that it appears in every setup with an interval that "
   "excludes zero. We did not test the difference between the name and common-noun gaps directly, so "
-  "“selective” here means that names fall clearly while common nouns do not.")
+  "“selective” here means that names fall clearly while common nouns do not. These model-level results concern "
+  "named concepts; rare nouns are covered only at the caption level (Section IV-A).")
 newimg(RFIG / "figR1_gap_by_setup.png", 6.5)
 cap("Fig. 6. Change in style-free AUC when training on synthetic captions instead of alt-text (R1 − R0), for the 53 "
     "hand-checked names and 730 common nouns, in each setup. Error bars are 95% concept-bootstrap intervals.")
