@@ -37,6 +37,68 @@ B, REFS, TABLE1, num, order, cite = G["B"], G["REFS"], G["TABLE1"], G["num"], G[
 SRC = G["SRC"]
 RFIG = G["RFIG"]
 
+# ------------------------------------------------------------------ IEEE version only: more references, a shorter Table I
+REFS.update({
+    "align": 'C. Jia *et al.*, “Scaling up visual and vision-language representation learning with noisy text supervision,” in *Proc. 38th Int. Conf. Mach. Learn. (ICML)*, 2021, pp. 4904–4916.',
+    "laion": 'C. Schuhmann *et al.*, “LAION-5B: An open large-scale dataset for training next generation image-text models,” in *Adv. Neural Inf. Process. Syst. (NeurIPS)*, Datasets and Benchmarks Track, 2022.',
+    "cc3m": 'P. Sharma, N. Ding, S. Goodman, and R. Soricut, “Conceptual captions: A cleaned, hypernymed, image alt-text dataset for automatic image captioning,” in *Proc. 56th Annu. Meeting Assoc. Comput. Linguist. (ACL)*, 2018, pp. 2556–2565.',
+    "blip": 'J. Li, D. Li, C. Xiong, and S. C. H. Hoi, “BLIP: Bootstrapping language-image pre-training for unified vision-language understanding and generation,” in *Proc. 39th Int. Conf. Mach. Learn. (ICML)*, 2022, pp. 12888–12900.',
+    "santurkar": 'S. Santurkar, Y. Dubois, R. Taori, P. Liang, and T. Hashimoto, “Is a caption worth a thousand images? A controlled study for representation learning,” arXiv:2207.07635, 2022.',
+    "metaclip": 'H. Xu *et al.*, “Demystifying CLIP data,” in *Proc. 12th Int. Conf. Learn. Represent. (ICLR)*, 2024.',
+    "bertrand": 'Q. Bertrand, A. J. Bose, A. Duplessis, M. Jiralerspong, and G. Gidel, “On the stability of iterative retraining of generative models on their own data,” in *Proc. 12th Int. Conf. Learn. Represent. (ICLR)*, 2024.',
+})
+TEXT_ADD = [
+    ("image-text pairs [@clip], [@datacomp].", "image-text pairs [@clip], [@align], [@laion], [@datacomp]."),
+    ("p(\"Nguyen et al. replaced", None),  # marker only
+    ("Nguyen et al. replaced the raw text of DataComp pairs",
+     "Web alt-text has long been the raw material of vision-language data. Conceptual Captions cleaned and "
+     "simplified alt-text into a captioning dataset [@cc3m], and ALIGN showed that sheer scale can make up for noisy "
+     "alt-text [@align]. BLIP was among the first to replace web text with generated captions, training a captioner "
+     "and a filter to clean its own pretraining pairs [@blip]. Nguyen et al. replaced the raw text of DataComp pairs"),
+    ("so the rewrite keeps the content of the original text [@laclip].",
+     "so the rewrite keeps the content of the original text [@laclip]. Santurkar et al. found that the value of "
+     "language supervision depends on how descriptive and consistent the captions are [@santurkar]."),
+    ("weakest on the rarest concepts in its pretraining data [@parashar].",
+     "weakest on the rarest concepts in its pretraining data [@parashar]. MetaCLIP showed that balancing the "
+     "training data over a list of concepts changes what CLIP learns [@metaclip]."),
+    ("avoids collapse in several settings [@gerstgrasser].",
+     "avoids collapse in several settings [@gerstgrasser], and Bertrand et al. proved that iterative retraining "
+     "stays stable when enough real data is kept [@bertrand]."),
+    ("Table I lists every work cited in this paper, with the questions each "
+     "one addresses and its role in this study.",
+     "Table I compares this study with the 15 most closely related works."),
+]
+for old, new in TEXT_ADD:
+    if new is None:
+        continue
+    hits = 0
+    for n, b in enumerate(B):
+        if b[0] in ("p", "li", "cap") and old in b[1]:
+            B[n] = (b[0], b[1].replace(old, new)) + tuple(b[2:])
+            hits += 1
+    assert hits == 1, (hits, old[:60])
+TOP15 = ["blip", "nguyen", "laclip", "veclip", "capsfusion", "recap", "revisit", "altogether", "kale", "oh",
+         "udandarao", "parashar", "shumailov", "alemohammad", "hu"]
+_row = {r[0]: r for r in TABLE1}
+_row["blip"] = ("blip", 2022, "✓", "✗", "✓", "✗", "✓",
+                "A captioner and a filter bootstrap synthetic captions for vision-language pretraining.")
+TABLE1 = [_row[k] for k in TOP15] + [_row[None]]
+
+# citation numbers by first appearance in the text (Table I no longer lists every reference)
+order = []
+for b in B:
+    if b[0] in ("p", "li", "cap"):
+        for k in re.findall(r"\[@([a-z0-9]+)\]", b[1]):
+            if k not in order:
+                order.append(k)
+    if b[0] == "table1":
+        for r in TABLE1:
+            if r[0] and r[0] not in order:
+                order.append(r[0])
+assert not set(REFS) - set(order), set(REFS) - set(order)
+num = {k: i + 1 for i, k in enumerate(order)}
+cite = lambda t: re.sub(r"\[@([a-z0-9]+)\]", lambda m: f"[{num[m.group(1)]}]", t)
+
 ABSTRACT = (
     "Large vision-language datasets are now often recaptioned: a captioning model replaces the web alt-text of "
     "each image with a fluent synthetic description. Synthetic captions tend to drop specific content such as "
@@ -59,7 +121,7 @@ INDEX_TERMS = ("Contrastive learning, dataset curation, long-tail concepts, mode
 AUTHORS = [("Sagheer Ahmed", 1), ("Muhammad Ahsan", 2), ("Muhammad Annas", 2), ("Muhammad Usman Iqbal", 2)]
 AFFIL = {1: "[Affiliation of Sagheer Ahmed to be added]",
          2: "Department of Computer Science, Air University, Islamabad, Pakistan"}
-CORRESPONDING = "Corresponding author: Muhammad Ahsan (e-mail: 231586@students.au.edu.pk)."
+CORRESPONDING = "Corresponding author: [Name of corresponding author] (e-mail: [e-mail address])."
 PHOTOS = {"Muhammad Ahsan": V2 / "ahsan.jpg", "Muhammad Annas": V2 / "annas.jpg", "Muhammad Usman Iqbal": V2 / "usman.jpg"}
 
 # IEEE uses American spelling
@@ -412,7 +474,7 @@ while i < len(blocks):
         continue
     elif k == "table1":
         def put1():
-            table_title("TABLE I", "Works Cited in This Paper and the Questions They Address")
+            table_title("TABLE I", "Comparison of the 15 Most Closely Related Works With This Study")
             srt = sorted(TABLE1, key=lambda r: num[r[0]] if r[0] else 10 ** 6)
             rows = [[f"[{num[r[0]]}]" if r[0] else "**Ours**", str(r[1]), *r[2:7], r[7]] for r in srt]
             table(["Ref.", "Year", "S", "T", "M", "G", "R", "Key point for this study"], rows,
